@@ -8,6 +8,8 @@ A single-page tool that lists every Claude Code skill, command and agent you hav
 
 It exports the workflow as a **run prompt** to paste into a Claude Code session, a **GitHub Actions workflow** (jobs split at human gates, an approval environment, dry-run and unattended inputs, optional webhook notification), a one-line command that opens that workflow as a PR, or **JSON** for import.
 
+![Adding steps turns the chain check red, then amber, then green; the workflow is then exported as GitHub Actions](docs/demo.gif)
+
 **Demo:** https://naelmarwan1.github.io/workflow-composer/ (built from the test fixture, a made-up set of plugins, on every push to `main` by `.github/workflows/pages.yml`).
 
 ## Build
