@@ -78,3 +78,7 @@ Builds the page from `tests/fixture/` (a fake `~/.claude` and its own config), t
 ## Design
 
 `DESIGN.md` records the visual system (a signal-box interlocking panel). The display face, Barlow Semi Condensed 600, is under the SIL Open Font License 1.1 and is inlined into the page at build time.
+
+## License
+
+MIT, see `LICENSE`. The bundled font in `fonts/` keeps its own SIL Open Font License 1.1.
