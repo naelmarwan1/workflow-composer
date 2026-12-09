@@ -1,0 +1,36 @@
+name: Pages demo
+
+# Builds the page from the test fixture (a fake ~/.claude) and publishes it to GitHub Pages.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the demo page
+        run: |
+          mkdir _site
+          python3 build_inventory.py --claude-dir tests/fixture/claude --config tests/fixture/config.json \
+            --no-local --repos acme/app,acme/web --out _site/index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4
