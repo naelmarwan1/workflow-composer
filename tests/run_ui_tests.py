@@ -89,7 +89,7 @@ def main():
         log = build(FIX / "config.json", pathlib.Path(d) / "overlay.html", FIX / "local.json")
         assert "11 contracts, 1 writes-only" in log and "local overlay" in log, log
         log = build(ROOT / "composer.config.json", pathlib.Path(d) / "default.html")
-        assert "0 contracts" in log and "skip gone@demo-market" in log, log
+        assert "0 contracts" in log and "skip gone@demo-market" in log and "skip off@demo-market: disabled" in log, log
         log = build(FIX / "config.json", pathlib.Path(d) / "index.html")
         assert "18 items" in log and "1 contracts name skills that are not installed" in log, log
         page = (pathlib.Path(d) / "index.html").read_text()

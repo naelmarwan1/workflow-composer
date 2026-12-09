@@ -1,5 +1,6 @@
 {"version": 2, "plugins": {
   "core@demo-market": [{"scope": "user", "installPath": "cache/demo-market/core"}],
   "extra@local-market": [{"scope": "user", "installPath": "cache/local-market/extra"}],
-  "gone@demo-market": [{"scope": "user", "installPath": "cache/demo-market/gone"}]
+  "gone@demo-market": [{"scope": "user", "installPath": "cache/demo-market/gone"}],
+  "off@demo-market": [{"scope": "user", "installPath": "cache/demo-market/off"}]
 }}

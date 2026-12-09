@@ -63,8 +63,13 @@ def scan(claude_dir):
         if (plugins_dir / "installed_plugins.json").exists() else {}
     known = json.loads((plugins_dir / "known_marketplaces.json").read_text()) \
         if (plugins_dir / "known_marketplaces.json").exists() else {}
+    settings = claude_dir / "settings.json"
+    enabled = json.loads(settings.read_text()).get("enabledPlugins", {}) if settings.exists() else {}
     items, markets = [], {}
     for key, entries in sorted(installed.items()):
+        if enabled.get(key) is False:
+            print(f"skip {key}: disabled in settings.json", file=sys.stderr)
+            continue
         plugin, _, market = key.partition("@")
         path = next((e.get("installPath") for e in entries if e.get("scope") == "user"), None) or entries[0].get("installPath")
         root = plugins_dir / (path or "")  # relative paths resolve under plugins/ (used by the test fixture)

@@ -14,7 +14,7 @@ It exports the workflow as a **run prompt** to paste into a Claude Code session,
 python3 build_inventory.py        # writes index.html; open it in a browser
 ```
 
-It reads `~/.claude/plugins/installed_plugins.json` (every installed plugin's `skills/`, `commands/` and `agents/`), your own `~/.claude/skills` and `~/.claude/agents`, and `composer.config.json`. With `gh` logged in it also lists the repos you can push to, for the PR command.
+It reads `~/.claude/plugins/installed_plugins.json` (every installed plugin's `skills/`, `commands/` and `agents/`), your own `~/.claude/skills` and `~/.claude/agents`, and `composer.config.json`. Plugins set to `false` under `enabledPlugins` in `~/.claude/settings.json` are skipped. With `gh` logged in it also lists the repos you can push to, for the PR command.
 
 | Flag | Default |
 |---|---|
