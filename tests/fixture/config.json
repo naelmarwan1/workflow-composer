@@ -1,0 +1,60 @@
+{
+  "_about": "Fixed vocabulary, contracts and templates for ui-tests.js. Change them together.",
+  "types": {
+    "issue_key": {"label": "issue key", "match": "\\b[A-Z][A-Z0-9]+-\\d+\\b", "start": true},
+    "pr_number": {"label": "PR number", "match": "(?<![\\w=./-])#?\\d{1,5}(?![\\w./-])", "start": true},
+    "doc": {"label": "document", "match": "\\.(md|txt|pdf|docx)\\b|https?://\\S+", "start": true},
+    "env": {"label": "environment (--env)", "match": "--env[= ]\\S+", "start": true, "qualifier": true},
+    "plan": {"label": "plan"},
+    "code_change": {"label": "code change"},
+    "text": {"label": "a free-text argument"},
+    "verdict": {"label": "verdict"},
+    "report": {"label": "report"}
+  },
+  "systems": {
+    "github": {"label": "GitHub"},
+    "jira": {"label": "Jira", "secrets": ["JIRA_TOKEN"], "setup": ["echo jira-setup"]},
+    "slack": {"label": "Slack", "notify": true, "secrets": ["SLACK_BOT_TOKEN"]},
+    "db": {"label": "a database"}
+  },
+  "needs": {
+    "vpn": {"label": "VPN", "network": true}
+  },
+  "contracts": {
+    "core:check-ticket": {"in": [["issue_key"]], "out": ["verdict"], "writes": ["jira:--comment"]},
+    "core:write-plan": {"in": [["issue_key"], ["doc"], ["text"]], "out": ["plan"]},
+    "core:score-plan": {"in": [["plan"]], "out": ["verdict"]},
+    "core:fix-bug": {"in": [["issue_key", "env"]], "out": ["code_change", "pr_number"], "writes": ["github"], "needs": ["vpn"]},
+    "core:review-pr": {"in": [["pr_number"]], "out": ["verdict"], "writes": ["github"]},
+    "core:walkthrough": {"in": [["text"]], "out": ["plan"]},
+    "core:digest": {"in": [], "out": ["report"], "writes": ["slack"]},
+    "core:sprint": {"in": [["plan"], ["text"]], "out": ["issue_key"], "writes": ["jira"]},
+    "core:ship-story": {"in": [["issue_key", "env"]], "out": ["plan", "code_change", "pr_number"], "writes": ["github"], "own_gate": "--unattended", "needs": ["vpn"]},
+    "core:publish-plan": {"in": [["plan"]], "out": ["doc"], "writes": ["jira"], "own_gate": ""},
+    "core:verifier": {"in": [["plan"], ["code_change"], ["verdict"]], "out": ["verdict"]},
+    "core:not-installed": {"in": [], "out": ["report"]}
+  },
+  "writes_only": {
+    "extra:push-fix": {"writes": ["github"]},
+    "extra:set-flags": {"writes": ["db"]}
+  },
+  "templates": [
+    {"k": "story-pr", "title": "Story to reviewed PR", "blurb": "Check a story, ship it as a PR with a verifier, then review the PR.",
+     "wf": {"name": "Story to reviewed PR", "goal": "PROJ-1 ships in a reviewed PR", "trigger": "Story is ready", "inputs": ["issue_key", "env"], "steps": [
+       {"id": "core:check-ticket", "args": "PROJ-1", "role": "discover", "gate": {"detail": "the story is ready"}},
+       {"id": "core:ship-story", "args": "PROJ-1 --env=staging", "role": "act", "gate": {"level": "SOFT", "check": "agent", "agent": "core:verifier", "detail": "steps resolve", "onFail": "retry"}},
+       {"id": "core:review-pr", "role": "verify", "gate": {"detail": "a reviewer approves the PR"}}]}},
+    {"k": "plan-publish", "title": "Plan to tickets", "blurb": "Write a plan, score it, approve it, then publish it.",
+     "wf": {"name": "Plan to tickets", "goal": "The PROJ-1 plan is scored and published", "trigger": "On demand", "inputs": ["issue_key"], "steps": [
+       {"id": "core:write-plan", "args": "PROJ-1", "role": "act"},
+       {"id": "core:score-plan", "role": "verify", "gate": {"check": "predicate", "detail": "no MUST failures", "onFail": "back:1"}},
+       {"id": "core:score-plan", "args": "--strict", "role": "report", "gate": {"detail": "the plan looks right"}},
+       {"id": "core:publish-plan", "role": "act", "gate": {"level": "SOFT", "check": "predicate", "detail": "every row has a ticket"}}]}},
+    {"k": "bug-fix", "title": "Bug to fix PR", "blurb": "Fix a bug test-first, then review the PR.",
+     "wf": {"name": "Bug to fix PR", "goal": "PROJ-9 is fixed in a reviewed PR", "trigger": "Bug confirmed", "inputs": ["issue_key", "env"], "steps": [
+       {"id": "core:fix-bug", "args": "PROJ-9 --env=staging", "role": "act", "gate": {"detail": "the fix targets the right defect"}},
+       {"id": "core:review-pr", "role": "verify", "gate": {"detail": "a reviewer approves the PR"}}]}},
+    {"k": "hidden", "title": "Needs a missing skill", "blurb": "Hidden: one step is not installed.",
+     "wf": {"name": "Hidden", "goal": "", "trigger": "", "inputs": [], "steps": [{"id": "core:not-installed"}, {"id": "core:digest"}]}}
+  ]
+}

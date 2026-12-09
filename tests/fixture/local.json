@@ -1,0 +1,13 @@
+{
+  "_about": "Overlay used by run_ui_tests.py to check merge(): replaces, removes and moves entries.",
+  "types": {"plan": {"label": "test plan"}},
+  "contracts": {
+    "extra:push-fix": {"in": [["text"]], "out": ["code_change"], "writes": ["github"]},
+    "core:digest": null
+  },
+  "templates": [
+    {"k": "bug-fix", "remove": true},
+    {"k": "local-one", "title": "Local template", "blurb": "Added by the overlay.",
+     "wf": {"name": "Local", "goal": "", "trigger": "", "inputs": [], "steps": [{"id": "core:write-plan", "args": "notes"}, {"id": "core:score-plan"}]}}
+  ]
+}

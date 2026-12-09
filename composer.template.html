@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workflow composer</title>
+<meta name="claude:search" content="An interactive composer that lists the Claude Code skills and agents you have installed and lets you chain them into a workflow with gates between steps. A per-skill contract file drives a chain check that marks each step red, amber or green, a route diagram shows the chain as track sections and signals, and the workflow exports as a run prompt, a GitHub Actions workflow or JSON.">
+<style>
+@font-face{font-family:"Barlow Semi Condensed";font-weight:600;font-style:normal;font-display:swap;src:url(/*FONT*/) format("woff2")}
+:root{--disp:"Barlow Semi Condensed",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color-scheme:dark;--bg:light-dark(#f6f8fa,#0d1117);--panel:light-dark(#eaeef2,#010409);--raise:light-dark(#ffffff,#161b22);--ink:light-dark(#1f2328,#e6edf3);--mute:light-dark(#59636e,#9198a1);--line:light-dark(#d1d9e0,#30363d);--rail:light-dark(#818b98,#484f58);--band:#010409;--bandInk:#f0f6fc;--bandMute:#9198a1;--bandLine:#21262d;--track:#484f58;--post:#6e7681;--bandHover:#161b22;--plateBtn:#21262d;--plateLine:#3d444d;--code:#e6edf3;--bandRed:#ff7b72;--housing:#000000;--off:#21262d;--lw:#f0f6fc;--lr:#f85149;--la:#d29922;--lg:#3fb950;--red:light-dark(#d1242f,var(--bandRed));--amb:light-dark(#9a6700,#d29922);--grn:light-dark(#1a7f37,#3fb950);--redT:light-dark(#ffebe9,#25171c);--ambT:light-dark(#fff8c5,#272115);--grnT:light-dark(#dafbe1,#12261e);--pri:light-dark(#1f883d,#238636);--priH:light-dark(#1a7f37,#2ea043);--sel:light-dark(#0969da33,#388bfd66);--acc:light-dark(#0969da,#1f6feb);--tabLine:light-dark(#fd8c73,#f78166);--focus:light-dark(#0969da,#1f6feb);--ease:cubic-bezier(.16,1,.3,1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scrollbar-color:var(--rail) transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;caret-color:var(--ink)}
+::selection{background:var(--sel)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:40px;padding:0 14px;border:1px solid var(--line);background:var(--raise);border-radius:4px;font-weight:600;font-size:14px;transition:border-color .15s,background-color .15s}
+button:hover:not(:disabled){border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.pri{background:var(--pri);color:#ffffff;border-color:var(--pri)}button.pri:hover:not(:disabled){background:var(--priH);border-color:var(--priH)}
+button.ic{min-width:40px;padding:0;display:inline-grid;place-items:center}
+button.ic svg{width:16px;height:16px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+input,select,textarea{font-size:15px;min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radius:4px;background:var(--raise);width:100%}
+input:hover,select:hover,textarea:hover{border-color:var(--rail)}
+input::placeholder,textarea::placeholder{color:var(--mute);opacity:1}
+textarea{min-height:120px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+label{font-family:var(--disp);font-size:12.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--mute);font-weight:600;display:block;margin-bottom:5px}
+h1{font-family:var(--disp);font-weight:600;font-size:27px;line-height:1.1;margin:0;letter-spacing:.01em}
+h2{font-family:var(--disp);font-weight:600;font-size:20px;margin:28px 0 12px;letter-spacing:.01em}
+.top{background:var(--band);color:var(--bandInk);padding:16px max(4vw,16px);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 32px;align-items:center}
+.sub{color:var(--bandMute);margin:4px 0 0;font-size:13.5px;max-width:92ch}
+.aspect{display:flex;align-items:center;gap:12px;font-family:var(--disp);font-weight:600;font-size:17px;letter-spacing:.02em}
+.head{background:var(--housing);border:1px solid var(--bandLine);border-radius:999px;padding:5px;display:grid;gap:4px;flex:none}
+.lamp{width:14px;height:14px;border-radius:50%;background:var(--off)}
+.aspect .head{grid-auto-flow:column}
+.lamp.on.red{background:radial-gradient(circle at 38% 35%,#ffc1bc 0,var(--lr) 45%,#b62324 100%)}
+.lamp.on.amber{background:radial-gradient(circle at 38% 35%,#f8e3a1 0,var(--la) 45%,#845306 100%)}
+.lamp.on.green{background:radial-gradient(circle at 38% 35%,#aff5b4 0,var(--lg) 45%,#196c2e 100%)}
+.lamp.on.white{background:radial-gradient(circle at 38% 35%,#ffffff 0,var(--lw) 50%,#9198a1 100%)}
+.lamp.ring{background:none;box-shadow:inset 0 0 0 2px var(--lw)}
+.aspect small{display:block;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-weight:400;letter-spacing:0;color:var(--bandMute);font-size:12.5px}
+@media(prefers-reduced-motion:no-preference){.lamp.on.ig{animation:ig .5s var(--ease)}@keyframes ig{from{opacity:.25;filter:brightness(.6)}}}
+.wrap{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:24px;padding:20px max(4vw,16px) 48px;max-width:1520px}
+.cat{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;align-self:start;position:sticky;top:12px;max-height:calc(100vh - 24px);display:flex;flex-direction:column}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chips button{min-height:36px;padding:0 11px;font-size:13.5px}
+.chips .cn{font-weight:400;color:var(--mute);margin-left:3px;font-variant-numeric:tabular-nums}
+.chips button[aria-pressed=true]{background:var(--acc);color:#ffffff;border-color:var(--acc)}
+.chips button[aria-pressed=true] .cn{color:inherit;opacity:.75}
+.count{font-size:12.5px;color:var(--mute);margin:8px 0;font-variant-numeric:tabular-nums}
+.list{overflow-y:auto;margin:0 -8px;padding:0 8px;scrollbar-width:thin}
+.it{border-top:1px solid var(--line);padding:10px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}
+.it b{font-size:14.5px;overflow-wrap:anywhere}
+.it p{grid-column:1/-1;margin:0;font-size:13px;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.it.open p{display:block}
+.it button{min-height:36px;font-size:13.5px;grid-row:1/3;grid-column:2;align-self:start}
+.tags{display:flex;gap:4px 8px;flex-wrap:wrap;font-size:12px;color:var(--mute);align-items:center}
+.k{border-radius:3px;padding:0 5px;font-weight:700;font-size:11px;letter-spacing:.04em;line-height:17px}
+.k.skill{background:var(--ink);color:var(--bg)}.k.agent{box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink)}
+.meta{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,180px) minmax(0,1.4fr);gap:12px 14px;margin-bottom:18px}
+.meta .wide{grid-column:1/-1}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center}
+.tplsel{width:auto;font-weight:600}
+.main{display:flex;flex-direction:column}.route{order:-3}.verdict{order:-2}
+.route{background:var(--band);color:var(--bandInk);border-radius:6px;padding:12px 18px 14px;margin:0 0 16px;display:flex;overflow-x:auto;scrollbar-color:var(--bandLine) transparent}
+.rt-start,.rt-sec,.rt-sig,.rt-exit{display:grid;grid-template-rows:84px 6px auto;row-gap:8px;flex:none;align-content:start}
+.rl{background:var(--track);justify-self:stretch}
+.rt-start{grid-template-columns:4px minmax(0,1fr);column-gap:0;max-width:210px;font-size:12px;color:var(--bandMute)}
+.rt-start .stop{grid-row:1/3;grid-column:1;background:var(--bandInk);border-radius:2px}
+.rt-start b,.rt-exit b{font-family:var(--disp);font-weight:600;color:var(--bandInk);font-size:13px;letter-spacing:.08em;text-transform:uppercase}
+.rt-start b{grid-column:2;grid-row:1;align-self:end;padding:0 10px}.rt-start .rl{grid-column:2;grid-row:2}.rt-start small{grid-column:2;grid-row:3;padding:0 10px;font-size:12px}
+.rt-sig.miss .head{grid-template-rows:none}
+.rt-sec{flex:1 0 170px;max-width:300px;text-align:left;background:none;border:0;border-radius:0;color:var(--bandInk);padding:0;min-height:0;font-weight:400}
+.rt-sec:hover:not(:disabled){background:var(--bandHover)}
+.rt-sec .nm{align-self:end;display:flex;gap:8px;align-items:flex-end;padding:0 10px;font-family:var(--disp);font-weight:600;font-size:16px;line-height:1.2;letter-spacing:.01em}
+.rt-sec .nm span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rt-sec .nm i{font-style:normal;font-variant-numeric:tabular-nums;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;background:var(--off);color:var(--bandInk);flex:none}
+.rt-sec .rl{background:var(--lg)}
+.rt-sec small{padding:0 10px;font-size:12px;color:var(--bandMute);display:flex;flex-wrap:wrap;column-gap:5px}
+.rt-sec small .tk{white-space:nowrap}
+.rt-sec.green .nm i{background:var(--lg);color:#0d1117}
+.rt-sec.red .rl,.rt-sec.red .nm i{background:var(--lr);color:#0d1117}.rt-sec.amber .rl,.rt-sec.amber .nm i{background:var(--la);color:#0d1117}
+.rt-sec.none .rl{background:none;border:2px dashed var(--bandMute)}
+.rt-sig{width:64px;justify-items:center;text-align:center;font-size:11.5px;line-height:1.25;color:var(--bandMute)}
+.rt-sig .pole{align-self:end;display:grid;justify-items:center}
+.pole .post{width:4px;height:12px;background:var(--post)}
+.rt-sig .head{padding:4px}
+.rt-sig .lamp{width:16px;height:16px}
+.rt-sig.miss small{color:var(--bandRed);font-weight:600}.rt-sig.miss.amber small{color:var(--la)}
+.rt-exit{justify-items:center;padding:0 4px 0 0}
+.rt-exit .head{align-self:end}.rt-exit .head .lamp{width:16px;height:16px}
+@media(prefers-reduced-motion:no-preference){.route.setting .rt-sec .rl{animation:set .55s var(--ease) both;animation-delay:var(--d)}@keyframes set{from{background:var(--off)}}}
+.verdict{border-radius:6px;padding:12px 16px;margin:0 0 16px;font-weight:700;border:1px solid currentColor}
+.verdict.red{color:var(--red);background:var(--redT)}.verdict.amber{color:var(--amb);background:var(--ambT)}.verdict.green{color:var(--grn);background:var(--grnT)}
+.verdict span{display:block;font-weight:400;font-size:14px;color:var(--ink);margin-top:2px}
+.track{position:relative;padding-left:52px;margin:8px 0 8px}
+.track::before{content:"";position:absolute;left:18px;top:10px;bottom:10px;width:4px;border-radius:2px;background:var(--rail)}
+.step{position:relative;border:1px solid var(--line);border-radius:6px;padding:0 16px 14px;background:var(--raise);margin-bottom:14px;scroll-margin-top:16px;transition:border-color .2s}
+.step::before{content:"";position:absolute;left:-35px;top:-15px;bottom:-15px;width:4px;background:var(--rail)}
+.step.red::before{background:var(--lr)}.step.amber::before{background:var(--la)}.step.green::before{background:var(--lg)}
+.step .n{position:absolute;left:-52px;top:12px;width:40px;height:40px;border-radius:50%;background:var(--panel);box-shadow:inset 0 0 0 1px var(--rail);color:var(--ink);display:grid;place-items:center;font-weight:700;font-variant-numeric:tabular-nums}
+.step .hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 -16px 12px;padding:10px 12px 10px 16px;background:var(--band);color:var(--bandInk);border-radius:5px 5px 0 0}
+.step .hd button.ic{background:var(--plateBtn);border-color:var(--plateLine);color:var(--bandInk)}.step .hd button.ic:hover:not(:disabled){border-color:var(--bandInk)}
+.step .hd .nm{flex:1 1 200px;font-family:var(--disp);font-weight:600;font-size:18px;letter-spacing:.02em;overflow-wrap:anywhere}
+.step .hd .nm small{display:block;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-weight:400;letter-spacing:0;color:var(--bandMute);font-size:13px}
+.ctl{display:flex;gap:6px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 160px;gap:12px}
+.step.red{border-color:var(--lr)}.step.red .n{background:var(--lr);box-shadow:none;color:#0d1117}
+.step.amber{border-color:var(--la)}.step.amber .n{background:var(--la);box-shadow:none;color:#0d1117}
+.step.green .n{background:var(--lg);box-shadow:none;color:#0d1117}
+.step.none{border-style:dashed}
+.why{list-style:none;margin:10px 0 0;padding:0;font-size:14px}
+.why li{padding:2px 0 2px 18px;position:relative;color:var(--mute)}
+.why li::before{content:"";position:absolute;left:2px;top:.6em;width:8px;height:8px;border-radius:50%;background:var(--rail)}
+.why li.red{color:var(--red);font-weight:600}.why li.red::before{background:var(--lr)}
+.why li.amber{color:var(--amb);font-weight:600}.why li.amber::before{background:var(--la)}
+.why li.ok::before{background:var(--lg)}
+.gate{position:relative;margin:-4px 0 18px;border:1px dashed var(--rail);border-radius:6px;padding:12px 16px;background:var(--panel)}
+.gate.HARD{border-style:solid;border-color:var(--ink)}
+.gate .sg{position:absolute;left:-47px;top:10px;width:30px;height:46px;border-radius:15px;background:var(--housing);border:1px solid var(--bandLine)}
+.gate .sg::before,.gate .sg::after{content:"";position:absolute;left:7px;width:14px;height:14px;border-radius:50%;background:var(--lw)}
+.gate .sg::before{top:6px}.gate .sg::after{bottom:6px}
+.gate.SOFT .sg::before,.gate.SOFT .sg::after{background:none;box-shadow:inset 0 0 0 2px var(--lw)}
+.gate .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.gate .ttl{font-weight:700;margin-bottom:10px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.addgate{font-size:13.5px;min-height:36px;margin:-6px 0 16px;border-style:dashed;background:none;color:var(--mute)}
+.addgate:hover{color:var(--ink)}
+.empty{color:var(--mute)}
+.empty>p{margin:0 0 12px}
+.empty button{color:var(--ink)}
+.empty>h2{font-size:16px;color:var(--ink);margin:0 0 12px}
+.empty>h2~h2{margin-top:26px}
+.starters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px}
+.starters h3{font-size:13px;margin:0 0 8px;color:var(--ink)}
+.sl{display:flex;flex-wrap:wrap;gap:6px}
+.sl button{min-height:36px;font-size:13.5px}
+.tpls{display:grid;border-top:1px solid var(--line);margin:0 0 8px}
+.tpl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) auto;gap:8px 18px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.tpl h3{margin:0 0 2px;font-family:var(--disp);font-weight:600;font-size:17px;letter-spacing:.01em;color:var(--ink)}
+.tpl p{margin:0;font-size:13.5px;color:var(--mute)}
+.mini{background:var(--band);color:var(--bandInk);border-radius:4px;padding:10px 12px;display:flex;align-items:center;flex-wrap:wrap;row-gap:8px;font-size:12.5px;font-weight:600}
+.ms{display:flex;align-items:center;gap:6px;white-space:nowrap}.ms:not(:last-child)::after{content:"";width:16px;height:3px;background:var(--track);margin:0 4px 0 2px}
+.ms i{font-style:normal;width:18px;height:18px;border-radius:50%;background:var(--off);display:grid;place-items:center;font-size:11px;font-variant-numeric:tabular-nums}
+.mg{flex:none;width:12px;height:20px;border-radius:6px;margin:0 2px 0 6px;background:radial-gradient(circle at 50% 30%,var(--lw) 0 3px,transparent 3.5px),radial-gradient(circle at 50% 70%,var(--lw) 0 3px,transparent 3.5px),var(--housing);box-shadow:0 0 0 1px var(--plateLine)}.mg.SOFT{opacity:.55}
+.tpl button{align-self:center}
+.lint{list-style:none;padding:0;margin:0 0 8px}
+.lint li{padding:9px 12px;border-radius:4px;background:var(--panel);margin-bottom:6px;font-size:14px}
+.lint li.w{color:var(--amb);font-weight:600}
+.lint li.red{color:var(--red);font-weight:600;background:var(--redT)}.lint li.amber{color:var(--amb);font-weight:600;background:var(--ambT)}
+.tabs{display:flex;gap:0;flex-wrap:wrap;margin-bottom:12px;border-bottom:1px solid var(--line)}
+.tabs button{border:0;border-radius:4px 4px 0 0;background:none;color:var(--mute);min-height:40px}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected=true]{background:var(--raise);color:var(--ink);box-shadow:inset 0 -2px 0 var(--tabLine)}
+pre{background:var(--band);color:var(--code);border-radius:6px;padding:16px;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;max-height:520px;overflow-y:auto;scrollbar-color:var(--bandLine) transparent}
+pre::selection{background:var(--sel)}
+details{margin-top:18px}summary{cursor:pointer;font-weight:650;min-height:44px;display:flex;align-items:center;gap:12px;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .2s var(--ease)}
+details[open]>summary::before{transform:rotate(45deg)}
+.note{font-size:13px;color:var(--mute)}
+[hidden]{display:none!important}
+.ghopts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
+.ghopts .wide{grid-column:1/-1;margin:0}
+.prrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.prrow select{flex:1 1 260px;width:auto}#prd{margin-top:8px}#prd pre{margin-top:8px;max-height:320px;overflow:auto}
+.ck label{display:flex;gap:8px;align-items:center;min-height:40px;font-size:14px;letter-spacing:0;text-transform:none;color:var(--ink);margin-top:20px}
+.ck input{width:18px;min-height:18px;accent-color:var(--ink)}
+@media(max-width:900px){.wrap{gap:0}.main{display:contents}.route{order:-5}.verdict{order:-4}.bar:has(#tpl){order:-3}.cat{order:-2;position:static;max-height:none;margin-bottom:20px}.list{max-height:50vh}.meta{grid-template-columns:minmax(0,1fr) minmax(0,180px)}.meta>div:nth-child(3){grid-column:1/-1}.tpl{grid-template-columns:minmax(0,1fr)}.tpl button{justify-self:start}.top{grid-template-columns:minmax(0,1fr)}.wrap{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.meta{grid-template-columns:minmax(0,1fr)}.route{flex-direction:column;padding:12px 14px}.rt-start,.rt-sec,.rt-sig,.rt-exit{grid-template-rows:none;grid-template-columns:6px minmax(0,1fr);column-gap:12px;row-gap:2px;width:auto;max-width:none;flex:none;justify-items:start;text-align:left}.rl,.rt-start .stop,.rt-start .rl{grid-column:1;grid-row:1/span 2}.rt-start .stop{display:none}.rt-start b,.rt-sec .nm,.rt-sig .pole,.rt-exit .head{grid-column:2;grid-row:1;align-self:start;padding:8px 0 0}.rt-start small,.rt-sec small,.rt-sig small,.rt-exit b{grid-column:2;grid-row:2;padding:0 0 8px}.rt-sig .pole{display:flex;align-items:center;gap:8px}.pole .post{display:none}.rt-exit .head{grid-auto-flow:column}.rt-sig small{text-align:left}input,select,textarea{font-size:16px}.row{grid-template-columns:minmax(0,1fr)}.track{padding-left:40px}.step .n{left:-40px;width:32px;height:32px;font-size:14px}.step::before{left:-27px}.track::before{left:14px}.gate .sg{left:-37px;width:26px;height:40px}.gate .sg::before,.gate .sg::after{left:5px;width:12px;height:12px}}
+</style>
+</head>
+<body>
+<header class="top">
+<div><h1>Workflow composer</h1>
+<p class="sub" id="sub">Chain your Claude Code skills and agents into a workflow, put gates between steps, and copy it out as a run prompt or a GitHub Actions workflow.</p></div>
+<div class="aspect" id="aspect" role="img" aria-label="No route set"></div>
+</header>
+<div class="wrap">
+<aside class="cat" aria-label="Skills and agents">
+<label for="q">Search skills and agents</label>
+<input id="q" type="search" placeholder="e.g. review, plan, jira">
+<div class="chips" id="chips"></div>
+<p class="note" id="khelp" aria-live="polite" style="margin:0 0 10px"></p>
+<label for="pl">Plugin</label>
+<select id="pl"></select>
+<div class="count" id="count"></div>
+<div class="list" id="list"></div>
+</aside>
+<main class="main">
+<div class="meta">
+<div><label for="wn">Workflow name</label><input id="wn" placeholder="Idea to reviewed PR"></div>
+<div><label for="md">Mode</label><select id="md"><option value="once">Run once</option><option value="loop">Loop until done</option></select></div>
+<div class="wide"><label for="gl">Goal</label><input id="gl" placeholder="What is true when this workflow has finished?"></div>
+<div class="wide"><label for="tr">Trigger</label><input id="tr" placeholder="e.g. an issue is labelled ready, nightly at 06:00, on demand"></div>
+<div class="wide"><label id="insl">Starting inputs: what you hand the workflow when it starts</label><div class="chips" id="ins" role="group" aria-labelledby="insl"></div></div>
+<div class="lp"><label for="mr">Max rounds</label><input id="mr" type="number" min="1" max="50"></div>
+<div class="lp"><label for="st">Stop after rounds with no progress</label><input id="st" type="number" min="1" max="10"></div>
+</div>
+<div class="bar"><select id="tpl" class="tplsel" aria-label="Load a workflow template"><option value="">Load a template…</option></select><button id="clear">Clear</button><button id="undo" disabled>Undo</button></div>
+<div id="route" class="route" aria-label="Route diagram: one section per step, a signal at each gate" hidden></div>
+<div id="verdict" class="verdict" role="status"></div>
+<div id="track" class="track"></div>
+<h2>Checks</h2>
+<ul class="lint" id="lint"></ul>
+<h2>Output</h2>
+<div class="tabs" role="tablist" id="tabs"></div>
+<div id="ghopts" class="ghopts" hidden>
+<div><label for="gr">Runner</label><input id="gr" list="grl" placeholder="ubuntu-latest"><datalist id="grl"><option value="ubuntu-latest"><option value="self-hosted, macOS"></datalist></div>
+<div><label for="gc">Schedule (cron, optional)</label><input id="gc" placeholder="0 5 * * 1-5"></div>
+<div><label for="gm">Model</label><select id="gm"><option>sonnet</option><option>opus</option><option>haiku</option></select></div>
+<div><label for="gt">Minutes per step</label><input id="gt" type="number" min="1" max="60"></div>
+<div><label for="ge">Approval environment</label><input id="ge" placeholder="workflow-approval"></div>
+<div class="ck"><label><input type="checkbox" id="gn"> Post the result to a webhook (Slack-compatible)</label></div>
+<div class="wide"><label for="gp">Open as a pull request in</label>
+<div class="prrow"><select id="gp"></select><button class="pri" id="prcopy" disabled>Copy PR command</button><span class="note" id="prmsg" aria-live="polite"></span></div>
+<details id="prd"><summary>Show the PR command</summary><pre id="prout"></pre></details></div>
+<ul class="lint wide" id="ghnote"></ul>
+</div>
+<div class="bar"><button class="pri" id="copy">Copy</button><span class="note" id="copied" aria-live="polite"></span></div>
+<pre id="out"></pre>
+<details><summary>Import a saved workflow (JSON)</summary>
+<label for="imp">Paste the JSON output here</label><textarea id="imp"></textarea>
+<div class="bar" style="margin-top:8px"><button id="doimp">Import</button><span class="note" id="impmsg"></span></div>
+</details>
+</main>
+</div>
+<script type="text/plain" id="tpl-run">#!/usr/bin/env bash
+# run-step.sh <step-no> <call>: runs one skill headless. env: STEP_ARGS, DRY_RUN, MODEL, STEP_TIMEOUT
+set -uo pipefail
+n="$1"; call="$2"
+mkdir -p .wf; [ -s .wf/context.json ] || echo '{}' > .wf/context.json
+TO="$(command -v timeout || command -v gtimeout || true)"
+tmo(){ if [ -n "$TO" ]; then "$TO" --signal=TERM --kill-after=15s "${STEP_TIMEOUT:-15}m" "$@"; else "$@"; fi; }
+dry=""; [ "${DRY_RUN:-false}" = "true" ] && dry=" --dry-run"
+prompt="$call ${STEP_ARGS:-}$dry
+
+Values produced by earlier steps of this workflow, as JSON. Use them to fill any <placeholder> in the arguments above: $(cat .wf/context.json)
+
+NON-INTERACTIVE CI RUN: You are running headless in GitHub Actions. There is NO human to answer questions: never call AskUserQuestion or stop to ask. At every decision point choose the most sensible default and continue. If an optional input cannot be resolved here, skip it, say so in your report, and proceed.
+As the very last line of your reply print exactly WF_OUTPUTS: followed by one-line JSON holding any of these keys you produced: __WF_KEYS__. Print WF_OUTPUTS: {} if none."
+tmo claude -p "$prompt" --model "${MODEL:-sonnet}" --max-turns 80 --output-format stream-json --verbose --dangerously-skip-permissions > ".wf/step-$n.jsonl"
+rc=$?
+jq -Rrs 'split("\n")|map(select(.!="")|fromjson?)|map(select(.type=="assistant"))|map(.message.content[]?|select(.type=="text")|.text)|if length==0 then "" else last end' ".wf/step-$n.jsonl" > ".wf/step-$n.md"
+res="$(jq -Rrs 'split("\n")|map(select(.!="")|fromjson?)|map(select(.type=="result"))|if length==0 then "none" else (last|.subtype) end' ".wf/step-$n.jsonl")"
+out="$(grep -o 'WF_OUTPUTS: {.*}' ".wf/step-$n.md" | tail -1 | sed 's/^WF_OUTPUTS: //')"
+if [ -n "$out" ] && printf '%s' "$out" | jq -e 'type=="object"' >/dev/null 2>&1; then
+  printf '%s' "$out" | jq -s '.[0] * .[1]' .wf/context.json - > .wf/context.tmp && mv .wf/context.tmp .wf/context.json
+fi
+{ printf '### Step %s: %s\n\n' "$n" "$call"; cat ".wf/step-$n.md"; printf '\n\n'; } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+if [ "$rc" -ne 0 ] || [ "$res" != "success" ]; then echo "::error::step $n ended with exit $rc and result $res"; exit 1; fi
+</script>
+<script type="text/plain" id="tpl-gate">#!/usr/bin/env bash
+# gate.sh <step-no> <predicate|agent>: checks a step's output. env: GATE_DETAIL, GATE_AGENT, GATE_BACK, MODEL
+set -uo pipefail
+n="$1"; kind="$2"
+TO="$(command -v timeout || command -v gtimeout || true)"
+tmo(){ if [ -n "$TO" ]; then "$TO" --signal=TERM --kill-after=15s "${STEP_TIMEOUT:-15}m" "$@"; else "$@"; fi; }
+if [ "$kind" = agent ]; then
+  ask="Use the ${GATE_AGENT} subagent to verify the output of workflow step $n. Its final report is in .wf/step-$n.md; check the files it names in this checkout."; model="${MODEL:-sonnet}"
+else
+  ask="Read .wf/step-$n.md, the final report of workflow step $n, and the files it names."; model=haiku
+fi
+prompt="$ask
+Pass condition: ${GATE_DETAIL}
+NON-INTERACTIVE CI RUN: no human is present; never ask questions. Do not change any file.
+End your reply with two lines: VERDICT: PASS or VERDICT: FAIL, then one line saying why."
+tmo claude -p "$prompt" --model "$model" --max-turns 40 --output-format stream-json --verbose --dangerously-skip-permissions --disallowedTools "Edit,Write,NotebookEdit" > ".wf/gate-$n.jsonl"
+text="$(jq -Rrs 'split("\n")|map(select(.!="")|fromjson?)|map(select(.type=="assistant"))|map(.message.content[]?|select(.type=="text")|.text)|if length==0 then "" else last end' ".wf/gate-$n.jsonl")"
+printf '### Gate after step %s (%s)\n\n%s\n\n' "$n" "$kind" "$text" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+if printf '%s' "$text" | grep -q 'VERDICT: PASS'; then exit 0; fi
+echo "::error::Gate after step $n failed: ${GATE_DETAIL}"
+if [ -n "${GATE_BACK:-}" ]; then echo "::error::This gate says go back to step ${GATE_BACK}. Fix the cause, then re-run the workflow."; fi
+exit 1
+</script>
+<script>
+{
+const INV=/*INVENTORY*/[];
+const BUILT=/*BUILT*/"";
+const REPOS=/*REPOS*/[];
+const MARKETS=/*MARKETS*/{};
+const CFG=/*CONFIG*/{};
+const byId=new Map(INV.map(i=>[i.id,i]));
+const $=s=>document.getElementById(s);
+const IC={up:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',down:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>',x:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='wfc.v1';
+const blank=()=>({name:'',goal:'',trigger:'',mode:'once',maxRounds:5,stall:2,inputs:[],steps:[]});
+const TYPES=Object.fromEntries(Object.entries(CFG.types||{}).map(([k,t])=>[k,[t.label,t.match?new RegExp(t.match,t.flags||''):null]]));
+const START=Object.keys(CFG.types||{}).filter(k=>CFG.types[k].start);
+const lbl=t=>TYPES[t]?.[0]||t;
+const SYS=Object.fromEntries(Object.entries(CFG.systems||{}).map(([k,v])=>[k,v.label||k]));
+const NOTIFY=new Set(Object.entries(CFG.systems||{}).filter(([,v])=>v.notify).map(([k,v])=>v.label||k));
+const RES=n=>CFG.needs?.[n]||CFG.systems?.[n]||{};
+const NEEDS=Object.fromEntries(Object.entries(CFG.needs||{}).map(([k,v])=>[k,v.label||k]));
+const notifyOnly=w=>w.length>0&&w.every(y=>NOTIFY.has(y));
+const hasFlag=(a,f)=>new RegExp('(^|\\s)'+f.replace(/[-]/g,'\\-')+'(=|\\s|$)').test(a);
+function detect(args){const a=(args||'').replace(/<[^>]*>/g,' '),out=new Set();
+  for(const[t,[,re]]of Object.entries(TYPES))if(re&&re.test(a))out.add(t);
+  if(a.split(/\s+/).some(w=>w&&!w.startsWith('-')))out.add('text');return out}
+function check(){
+  const st=S.steps,R=st.map(()=>({why:[]})),avail=new Map(),uses=st.map(()=>[]),writing=st.map(()=>[]),need=new Map();
+  S.inputs.forEach(t=>avail.set(t,{from:-1,maybe:false}));
+  st.forEach((s,ix)=>{const i=byId.get(s.id),c=i?.c||(i?.w&&{in:[],out:[],...i.w}),r=R[ix],a=s.args||'',add=(l,m)=>r.why.push([l,m]);
+    if(!i?.c)add('none',!i?'Not in the inventory.':i.w?'No contract for this skill yet, so its inputs and outputs are not checked; only its writes are.':'No contract for this skill yet, so its inputs and outputs are not checked.');
+    if(!c)return;
+    const got=detect(a),dry=hasFlag(a,'--dry-run')||hasFlag(a,'--no-post');
+    if(c.in.length){
+      const opts=c.in.map(g=>{let ok=true,maybe=false,src=[];for(const t of g){if(got.has(t))src.push([t,'args']);else if(avail.has(t)){const v=avail.get(t);src.push([t,v.from]);maybe||=v.maybe}else ok=false}return{g,ok,maybe,src}}).filter(o=>o.ok);
+      const best=opts.find(o=>!o.maybe)||opts[0];
+      if(!best){const ph=(a.match(/<[^>]*>/g)||[]).join(' ');
+        const tg=!ix&&!a.trim()&&c.in.find(g=>g.length&&g.every(t=>t==='text'));
+        const near=tg?{g:tg,miss:tg}:c.in.map(g=>({g,miss:g.filter(t=>!got.has(t)&&!avail.has(t))})).sort((x,y)=>x.miss.length-y.miss.length)[0];
+        const alt=c.in.filter(g=>g!==near.g).map(g=>g.map(lbl).join(' + '));
+        add('red',tg?`Type this step's arguments: it takes ${lbl('text')} and the box is empty.${alt.length?` It also accepts ${alt.join(', or ')}.`:''}`:`Missing ${near.miss.map(lbl).join(' and ')}: ${ix?'no earlier step produces it':near.miss.every(t=>START.includes(t))?'select it under Starting inputs or type it in the arguments':'type it in the arguments'}, and the arguments ${got.size?`only hold ${[...got].map(lbl).join(', ')}`:'are empty'}.${alt.length?` It also accepts ${alt.join(', or ')}.`:''}${ph?` ${ph} is a placeholder nothing fills.`:''}`)}
+      else best.src.forEach(([t,f])=>{if(f>=0){uses[f].push(ix);const v=avail.get(t);add(v.maybe?'amber':'ok',v.maybe?`Takes the ${lbl(t)} from step ${f+1}, which may produce none.`:`Takes the ${lbl(t)} from step ${f+1}.`)}});
+    }
+    const w=dry?[]:(c.writes||[]).map(x=>x.split(':')).filter(([,f])=>!f||hasFlag(a,f)).map(([y])=>SYS[y]||y).filter((y,n,all)=>all.indexOf(y)===n);
+    writing[ix]=w;
+    const own=c.own_gate!==undefined&&!(c.own_gate&&c.own_gate.split('|').some(f=>hasFlag(a,f)));
+    const note=notifyOnly(w),noteMsg=note?' It only sends notifications, so this is a warning, not a blocker.':'';
+    if(w.length&&ix>0){const before=st.slice(0,ix).map(p=>p.gate).filter(Boolean);
+      if(!before.some(g=>g.level==='HARD'&&g.check==='human'))r.miss=own||before.length||note?'amber':'red';
+      if(before.some(g=>g.level==='HARD'&&g.check==='human'))add('ok',`Writes to ${w.join(', ')} after a person has approved.`);
+      else if(own)add('amber',`Writes to ${w.join(', ')}; only the skill's own approval prompt stands in front of it.`);
+      else if(before.length)add('amber',`Writes to ${w.join(', ')} with no HARD human gate before it.`);
+      else add(note?'amber':'red',`Writes to ${w.join(', ')} with no gate before it. Add a HARD human gate on an earlier step, or pass --dry-run.${noteMsg}`)}
+    else if(w.length){const unatt=S.mode==='loop'?'it loops until done':cronOk(G().cron||'')?'it runs on a schedule':'';
+      r.miss=unatt&&!own&&!note?'red':'amber';
+      if(own)add('amber',`Writes to ${w.join(', ')} as soon as the run starts; only the skill's own approval prompt stands in front of it.`);
+      else if(unatt)add(note?'amber':'red',`Writes to ${w.join(', ')} as soon as the run starts, and ${unatt}, so nobody approves it. Pass --dry-run, or put a step with a HARD human gate before it.${noteMsg}`);
+      else add('amber',`Writes to ${w.join(', ')} as soon as the run starts; only the person who starts it stands in front of it. Pass --dry-run to keep it local.`)}
+    (c.needs||[]).forEach(n=>{if(!need.has(n))need.set(n,[]);need.get(n).push(ix+1)});
+    const outs=c.out.map(o=>{const[t,f]=o.split(':');return{t:t.replace('?',''),maybe:t.endsWith('?'),on:!f||hasFlag(a,f)}}).filter(o=>o.on);
+    outs.forEach(o=>avail.set(o.t,{from:ix,maybe:o.maybe}));
+    r.outs=outs.filter(o=>!['report','verdict'].includes(o.t)).map(o=>o.t);
+    const ga=s.gate?.check==='agent'&&byId.get(s.gate.agent)?.c;
+    if(ga&&r.outs.length&&!ga.in.some(g=>g.every(t=>r.outs.includes(t))))add('amber',`The gate's agent reads ${ga.in.map(g=>g.map(lbl).join(' + ')).join(' or ')}, but this step produces ${r.outs.map(lbl).join(', ')}.`);
+  });
+  st.forEach((s,ix)=>{const r=R[ix];if(s.role!=='act'||!r.outs?.length)return;
+    const checked=!!s.gate||st.slice(ix+1).some(p=>p.role==='verify');
+    if(checked)return;const pub=uses[ix].find(j=>writing[j].length);
+    if(pub!==undefined)r.why.push([notifyOnly(writing[pub])?'amber':'red',`Nothing checks this step's ${r.outs.map(lbl).join(', ')}, and step ${pub+1} publishes from it to ${writing[pub].join(', ')}. Add a verifier gate after this step.`]);
+    else r.why.push(['amber',`Nothing checks this step's ${r.outs.map(lbl).join(', ')}. Add a verifier gate after it or a verify step later.`])});
+  R.forEach(r=>{const l=r.why.map(w=>w[0]);r.st=l.includes('red')?'red':l.includes('amber')?'amber':l.includes('none')?'none':'green'});
+  return{R,need,red:R.reduce((n,r)=>n+r.why.filter(w=>w[0]==='red').length,0),amb:R.reduce((n,r)=>n+r.why.filter(w=>w[0]==='amber').length,0),none:R.filter(r=>r.st==='none').length};
+}
+let CK={R:[],need:new Map(),red:0,amb:0,none:0};
+let S=blank(),hist=[],uid=1,filt={kind:'all',plugin:'',q:''},tab='prompt';
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.steps))S={...blank(),...s}}catch(e){}
+S.steps.forEach(s=>{s.uid=uid++});
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const snap=()=>{hist.push(JSON.stringify(S));if(hist.length>50)hist.shift();$('undo').disabled=false};
+const NAMES=INV.filter(i=>i.kind==='skill').reduce((m,i)=>m.set(i.name,(m.get(i.name)||0)+1),new Map());
+// a skill is called by its bare name when no other installed skill shares it
+const call=i=>!i?'':i.kind==='agent'?`agent ${i.id}`:i.plugin==='user'||NAMES.get(i.name)===1?`/${i.name}`:`/${i.id}`;
+const usage=i=>i?.hint||((i?.desc||'').match(/Usage:?\s*`?\/?[\w:-]+\s*([^`]*)/i)||[])[1]?.split(/ OR /)[0].trim()||'';
+const roleOf=i=>i.kind==='agent'?'verify':/valid|score|verify|review|check|lint|audit/.test(i.name)?'verify':/report|digest|dashboard|newsletter|stats/.test(i.name)?'report':'act';
+
+$('sub').textContent+=` ${INV.length} skills and agents from ${new Set(INV.map(i=>i.plugin)).size} plugins${BUILT?`, inventory built ${BUILT}`:''}.`;
+const plugins=[...new Set(INV.map(i=>i.plugin))].sort();
+$('pl').innerHTML='<option value="">All plugins</option>'+plugins.map(p=>`<option>${esc(p)}</option>`).join('');
+const KINDS=[['all','All'],['starter','Starters'],['skill','Skills'],['agent','Agents']];
+const BUCKETS=[['none','Needs nothing: on demand or on a schedule'],...START.filter(t=>!CFG.types[t].qualifier).map(t=>[t,`From ${lbl(t)}`]),['text','From free text']];
+const bucketOf=g=>g.find(x=>!CFG.types[x]?.qualifier)||'none';
+const startGroups=i=>i?.kind!=='skill'||!i.c?[]:i.c.in.length?i.c.in.filter(g=>g.every(t=>START.includes(t)||t==='text')):[[]];
+function addStep(i,g){if(!S.steps.length&&!g)g=startGroups(i)[0];snap();S.steps.push({uid:uid++,id:i.id,args:'',role:roleOf(i),gate:null});
+  (g||[]).filter(t=>START.includes(t)&&!S.inputs.includes(t)).forEach(t=>S.inputs.push(t));render();
+  if(g?.length&&g.every(t=>t==='text'))document.querySelector(`[data-a="${S.steps.length-1}"]`)?.focus()}
+const isStarter=i=>startGroups(i).length>0;
+function startersHtml(){const B=new Map(BUCKETS.map(([k])=>[k,[]]));
+  INV.forEach(i=>startGroups(i).forEach((g,gi)=>{const b=B.get(bucketOf(g));if(b&&!b.some(x=>x[0].id===i.id))b.push([i,gi])}));
+  return BUCKETS.filter(([k])=>B.get(k).length).map(([k,l])=>`<div><h3>${esc(l)}</h3><div class="sl">${B.get(k).sort((a,b)=>a[0].name.localeCompare(b[0].name)).map(([i,gi])=>`<button data-st="${esc(i.id)}" data-sg="${gi}" title="${esc(i.desc.slice(0,200))}">${esc(i.name)}</button>`).join('')}</div></div>`).join('')}
+const KIND_TEST={all:()=>true,starter:isStarter,skill:i=>i.kind==='skill',agent:i=>i.kind==='agent'};
+const KIND_HELP={all:'Every installed skill, command and agent, plus your own in ~/.claude.',starter:'Skills that can be step 1: everything they need can be handed in at the start.',skill:'Skills and commands you run as a step.',agent:'Agents: verifiers and helpers, mostly used in gates.'};
+function chips(){$('chips').innerHTML=KINDS.map(([k,l])=>`<button data-k="${k}" aria-pressed="${filt.kind===k}">${l} <span class="cn">${INV.filter(KIND_TEST[k]).length}</span></button>`).join('');$('khelp').textContent=KIND_HELP[filt.kind]}
+
+function renderList(){
+  const q=filt.q.toLowerCase();
+  const rows=INV.filter(i=>KIND_TEST[filt.kind](i)&&(!filt.plugin||i.plugin===filt.plugin)&&(!q||(i.id+' '+i.desc).toLowerCase().includes(q)));
+  $('count').textContent=`${rows.length} of ${INV.length} shown`;
+  $('list').innerHTML=rows.map(i=>`<div class="it"><b>${esc(i.name)}</b><button data-add="${esc(i.id)}" aria-label="Add ${esc(i.name)} as a step">Add</button><div class="tags"><span class="k ${i.kind}">${i.kind}</span><span>${esc(i.plugin)}</span>${isStarter(i)?'<span>starter</span>':''}</div><p title="Show the full description">${esc(i.desc)}</p></div>`).join('')||'<p class="note">Nothing matches. Clear the search or pick another plugin.</p>';
+}
+
+const agents=INV.filter(i=>i.kind==='agent');
+function gateHtml(s,ix){
+  const g=s.gate;
+  if(!g)return `<button class="addgate" data-g="${ix}">+ Gate after step ${ix+1}</button>`;
+  return `<div class="gate ${g.level}"><span class="sg" aria-hidden="true"></span>
+  <div class="ttl"><span>${g.level==='HARD'?'Hard gate: blocks until it passes':'Soft gate: skipped when run unattended'}</span><button class="ic" data-rg="${ix}" aria-label="Remove gate after step ${ix+1}">${IC.x}</button></div>
+  <div class="g">
+  <div><label>Level</label><select data-f="level" data-i="${ix}"><option ${g.level==='HARD'?'selected':''}>HARD</option><option ${g.level==='SOFT'?'selected':''}>SOFT</option></select></div>
+  <div><label>Check</label><select data-f="check" data-i="${ix}">${[['human','Human approval'],['agent','Verifier agent'],['predicate','Predicate on output']].map(([v,l])=>`<option value="${v}" ${g.check===v?'selected':''}>${l}</option>`).join('')}</select></div>
+  ${g.check==='agent'?`<div><label>Agent</label><select data-f="agent" data-i="${ix}"><option value="">Choose an agent</option>${agents.map(a=>`<option value="${esc(a.id)}" ${g.agent===a.id?'selected':''}>${esc(a.id)}</option>`).join('')}</select></div>`:''}
+  <div><label>On fail</label><select data-f="onFail" data-i="${ix}">${[['stop','Stop the workflow'],['retry','Retry this step'],...S.steps.slice(0,ix).map((_,k)=>[`back:${k+1}`,`Go back to step ${k+1}`])].map(([v,l])=>`<option value="${v}" ${g.onFail===v?'selected':''}>${l}</option>`).join('')}</select></div>
+  <div style="grid-column:1/-1"><label>${g.check==='predicate'?'Pass when':g.check==='agent'?'What the agent must confirm':'What the approver checks'}</label><input data-f="detail" data-i="${ix}" value="${esc(g.detail)}" placeholder="${g.check==='predicate'?'e.g. score-test-plan verdict is PASS':'e.g. plan covers every acceptance criterion'}"></div>
+  </div></div>`;
+}
+function renderTrack(){
+  document.querySelectorAll('.lp').forEach(e=>e.style.display=S.mode==='loop'?'':'none');
+  $('wn').value=S.name;$('gl').value=S.goal;$('tr').value=S.trigger;$('md').value=S.mode;$('mr').value=S.maxRounds;$('st').value=S.stall;
+  if(!S.steps.length){$('track').innerHTML=`<div class="empty"><h2>Start from a template</h2>${tplCards()}<h2>Or start from one skill</h2><p>A starter also sets the starting inputs it needs. You can also press Add next to any skill or agent.</p><div class="starters">${startersHtml()}</div></div>`;return}
+  $('track').innerHTML=S.steps.map((s,ix)=>{const i=byId.get(s.id);return `<div class="step" data-s="${ix}" id="step-${ix+1}"><span class="n">${ix+1}</span>
+  <div class="hd"><div class="nm">${esc(i?.name||s.id)}<small>${esc(call(i)||s.id+' (not in inventory)')}</small></div>
+  <div class="ctl"><button class="ic" data-mv="${ix}:-1" aria-label="Move step ${ix+1} up" ${ix?'':'disabled'}>${IC.up}</button><button class="ic" data-mv="${ix}:1" aria-label="Move step ${ix+1} down" ${ix<S.steps.length-1?'':'disabled'}>${IC.down}</button><button class="ic" data-rm="${ix}" aria-label="Remove step ${ix+1}">${IC.x}</button></div></div>
+  <div class="row"><div><label>Arguments</label><input data-a="${ix}" value="${esc(s.args)}" placeholder="${esc(usage(i))}"></div>
+  <div><label>Role</label><select data-r="${ix}">${['discover','act','verify','report'].map(r=>`<option ${s.role===r?'selected':''}>${r}</option>`).join('')}</select></div></div><ul class="why"></ul></div>${gateHtml(s,ix)}`}).join('');
+}
+
+const ASP={red:['At danger','Fix the red sections before it runs.'],amber:['Caution','It runs, with warnings.'],green:['Route clear','Every section is proved.'],idle:['No route set','Add a step to start.']};
+let lastAsp='';
+function route(a){const r=$('route'),st=S.steps,R=CK.R;a=st.length?a:'idle';
+  r.hidden=!st.length;
+  r.classList.toggle('setting',a==='green'&&lastAsp!==''&&lastAsp!=='green'&&lastAsp!=='idle');
+  if(st.length){
+    const lab={human:'approval',agent:'agent',predicate:'check'};
+    const sig=(g,miss)=>g?`<div class="rt-sig${miss?' miss '+miss:''}" title="${g.level} gate: ${lab[g.check]||g.check}${miss?'; the next step writes and needs a HARD human gate':''}"><span class="pole"><span class="head"><span class="lamp ${g.level==='HARD'?'on white':'ring'}"></span><span class="lamp ${g.level==='HARD'?'on white':'ring'}"></span>${miss?`<span class="lamp on ${miss}"></span>`:''}</span><span class="post"></span></span><span class="rl"></span><small>${lab[g.check]||g.check}${miss?'<br>needs HARD':''}</small></div>`
+      :miss?`<div class="rt-sig miss ${miss}" title="A write needs a HARD human gate before it"><span class="pole"><span class="head"><span class="lamp${miss==='red'?' on red':''}"></span><span class="lamp${miss==='amber'?' on amber':''}"></span></span><span class="post"></span></span><span class="rl"></span><small>missing gate</small></div>`
+      :'<div class="rt-sig" aria-hidden="true"><span class="rl"></span></div>';
+    r.innerHTML=`<div class="rt-start"><span class="stop"></span><b>Start</b><span class="rl"></span><small>${esc(S.inputs.map(lbl).join(', ')||'nothing handed in')}</small></div>`+st.map((s,ix)=>{const i=byId.get(s.id),k=R[ix]?.st||'none',nm=esc(i?.name||s.id);
+      return (ix?sig(st[ix-1].gate,R[ix]?.miss):R[0]?.miss?sig(null,R[0].miss):'')+`<button class="rt-sec ${k}" data-go="${ix+1}" aria-label="Step ${ix+1}, ${nm}: ${{red:'blocking problem',amber:'warning',green:'passes',none:'not checked'}[k]}"><span class="nm"><i>${ix+1}</i><span title="${nm}">${nm}</span></span><span class="rl" style="--d:${ix*110}ms"></span><small><span class="tk">${esc(s.role)}</span>${(s.args||'').split(/\s+/).filter(Boolean).map(w=>`<span class="tk">${esc(w)}</span>`).join('')}</small></button>`}).join('')
+      +(st[st.length-1].gate?sig(st[st.length-1].gate):'')+`<div class="rt-exit">${head(a)}<span class="rl"></span><b>Exit</b></div>`}
+  if(a!==lastAsp){$('aspect').innerHTML=head(a,true)+`<div>${ASP[a][0]}<small>${ASP[a][1]}</small></div>`;$('aspect').setAttribute('aria-label',`${ASP[a][0]}: ${ASP[a][1]}`);lastAsp=a}
+}
+const head=(a,ig)=>`<span class="head">${['red','amber','green'].map(c=>`<span class="lamp${c===a?' on '+c+(ig?' ig':''):''}"></span>`).join('')}</span>`;
+function paint(){
+  CK=check();const{R,red,amb,none}=CK,v=$('verdict');
+  document.querySelectorAll('.step[data-s]').forEach(el=>{const r=R[+el.dataset.s];if(!r)return;el.className='step '+r.st;el.querySelector('.why').innerHTML=r.why.map(([l,m])=>`<li class="${l}">${esc(m)}</li>`).join('')});
+  v.hidden=!S.steps.length;
+  route(red?'red':amb||none?'amber':'green');
+  v.className='verdict '+(red?'red':amb||none?'amber':'green');
+  v.innerHTML=red?`Will not work: ${red} blocking problem${red>1?'s':''}<span>Fix the red steps before you run it.${amb?` ${amb} more warning${amb>1?'s':''}.`:''}</span>`:amb||none?`Will run, with ${amb} warning${amb===1?'':'s'}${none?` and ${none} unchecked step${none>1?'s':''}`:''}<span>Amber steps may fail or publish output nobody checked.</span>`:'Chain checks pass<span>Every input has a source, every output is checked, every write sits behind a gate.</span>';
+}
+function lint(){
+  const L=[],st=S.steps;
+  CK.R.forEach((r,ix)=>r.why.filter(([l])=>l==='red'||l==='amber').forEach(([l,m])=>L.push([`Step ${ix+1}: ${m}`,l])));
+  if(CK.need.size)L.push([`The machine that runs it needs ${[...CK.need].map(([n,s])=>`${NEEDS[n]||n} (step ${s.join(', ')})`).join('; ')}.`,'']);
+  if(!st.length)L.push(['Add at least one step.','w']);
+  if(!S.goal.trim()&&st.length)L.push(['Write a goal: the run prompt starts from it.','w']);
+  st.forEach((s,ix)=>{const g=s.gate;
+    if(!byId.has(s.id))L.push([`Step ${ix+1}: ${s.id} is not in this inventory any more.`,'w']);
+    if(g?.check==='agent'&&!g.agent)L.push([`Gate after step ${ix+1}: choose the verifier agent.`,'w']);
+    if(g?.onFail?.startsWith('back:')&&+g.onFail.slice(5)>ix)L.push([`Gate after step ${ix+1}: on fail goes back to step ${g.onFail.slice(5)}, which is not an earlier step. Pick it again after reordering.`,'w']);
+    if(g&&g.check!=='human'&&!g.detail.trim())L.push([`Gate after step ${ix+1}: say what passing means.`,'w']);
+  });
+  const indep=st.some(s=>s.role==='verify')||st.some(s=>s.gate&&s.gate.check!=='human');
+  if(S.mode==='loop'&&st.length&&!indep)L.push(['A loop needs an independent verifier: add a verify step or an agent/predicate gate.','w']);
+  if(S.mode==='loop'&&st.length&&!st.some(s=>s.gate?.level==='HARD'))L.push(['No HARD gate: the loop will never pause for a person. Fine only if no step writes outside the repo.','']);
+  if(!L.length)L.push(['No problems found.','']);
+  L.sort((a,b)=>(b[1]==='red')-(a[1]==='red'));
+  $('lint').innerHTML=L.map(([t,c])=>`<li class="${c}">${esc(t)}</li>`).join('');
+}
+
+const failTxt=f=>f==='stop'?'stop':f==='retry'?'retry the step':f?.startsWith('back:')?`go back to step ${f.slice(5)}`:'stop';
+const gateLine=(g,ix)=>`${g.level} gate after step ${ix+1}: ${g.check==='agent'?`verifier agent ${g.agent||'(choose one)'}`:g.check==='predicate'?'predicate':'human approval'}${g.detail?` - ${g.detail}`:''}; on fail ${failTxt(g.onFail)}`;
+function outPrompt(){
+  const st=S.steps,lines=[];
+  if(CK.red)lines.push(`CHAIN CHECK FAILED: ${CK.red} blocking problem(s). Do not run this workflow as is.`,'');
+  lines.push(`Run the workflow below, one step at a time, in this session.`,'',`Goal: ${S.goal||'(write the goal)'}`);
+  if(S.name)lines.push(`Workflow: ${S.name}`);
+  if(S.trigger)lines.push(`Trigger: ${S.trigger}`);
+  if(S.inputs.length)lines.push(`Starting inputs: ${S.inputs.map(lbl).join(', ')}`);
+  lines.push('','Steps, in order:');
+  st.forEach((s,ix)=>{const i=byId.get(s.id);lines.push(`${ix+1}. ${i?.kind==='agent'?`Use the ${i.id} subagent${s.args?' with: '+s.args:''}`:`${call(i)||s.id}${s.args?' '+s.args:''}`}`);if(s.gate)lines.push(`   ${gateLine(s.gate,ix)}`)});
+  lines.push('','Rules:',
+    '- Run the steps in order. Fill any <placeholder> in a step\'s arguments with a value an earlier step produced.',
+    '- Human gate: stop, show what the step produced, and wait for my approval. HARD: never continue without it. SOFT: continue if I say skip.',
+    '- Agent gate: run the named subagent on the step\'s output. Predicate gate: check the condition yourself. On a fail, do what the gate says.',
+    '- Do not write to any outside system (issue tracker, chat, pull request, database) unless the step calls for it.',
+    '- When done, report each step\'s result and each gate\'s verdict.');
+  if(S.mode==='loop')lines.push(`- Repeat the steps until the goal is met: at most ${S.maxRounds} rounds; stop after ${S.stall} rounds with no progress.`);
+  return lines.join('\n');
+}
+const outJson=()=>JSON.stringify({version:1,...S,steps:S.steps.map(({uid,...s})=>s)},null,2);
+const ghDef=()=>({runner:'ubuntu-latest',cron:'',model:'sonnet',minutes:15,envName:'workflow-approval',notify:false,repo:''});
+const G=()=>({...ghDef(),...(S.gh||{})});
+const X=e=>'${{ '+e+' }}';
+const yq=v=>JSON.stringify(String(v));
+const sq=v=>"'"+String(v).replace(/'/g,"'\\''")+"'";
+const ind=(t,n)=>t.split('\n').map(l=>l?' '.repeat(n)+l:'').join('\n');
+const slug=s=>(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'composed-workflow';
+const inName=t=>t==='env'?'target_env':t;
+const cronOk=c=>/^\S+(\s+\S+){4}$/.test(c.trim());
+function ghDefaults(){const d={};
+  for(const t of S.inputs)for(const s of S.steps){const a=(s.args||'').replace(/<[^>]*>/g,' '),m=t==='env'?a.match(/--env[= ](\S+)/):a.match(TYPES[t][1]);if(m){d[t]=t==='env'?m[1]:m[0];break}}
+  return d}
+function ghArgs(a,d){let o=a||'';
+  for(const t of S.inputs){const ex=X(`inputs.${inName(t)}${d[t]?` || '${d[t].replace(/'/g,"''")}'`:''}`);
+    o=t==='env'?o.replace(/--env[= ]\S+/g,'--env='+ex):o.replace(new RegExp(TYPES[t][1].source,'g'),ex)}
+  return o}
+function ghWarn(){const g=G(),need=new Set(),W=[];
+  S.steps.forEach(s=>(byId.get(s.id)?.c?.needs||[]).forEach(n=>need.add(n)));
+  if(CK.red)W.push(['red',`The chain check failed with ${CK.red} blocking problem${CK.red>1?'s':''}. The workflow file says so at the top; fix the red steps first.`]);
+  const net=[...need].filter(n=>RES(n).network);
+  if(net.length&&/^ubuntu|^windows|^macos/i.test(g.runner.trim()))W.push(['amber',`Steps need ${net.map(n=>RES(n).label||n).join(', ')}, which a GitHub-hosted runner can't reach. Use a self-hosted runner on the network.`]);
+  if(g.cron&&!cronOk(g.cron))W.push(['amber','The schedule needs five cron fields, for example 0 5 * * 1-5. It is left out until then.']);
+  if(g.cron&&S.inputs.length&&!Object.keys(ghDefaults()).length)W.push(['amber','Scheduled runs get no inputs. Put example values in the step arguments so the workflow has defaults.']);
+  const local=[...new Set(S.steps.flatMap(s=>[byId.get(s.id),s.gate?.check==='agent'&&byId.get(s.gate.agent)]).filter(i=>i&&!MARKETS[i.market]).map(i=>i.plugin==='user'?`${i.name} (your own, in ~/.claude)`:`${i.plugin} (marketplace ${i.market} has no git URL)`))];
+  if(local.length)W.push(['amber',`CI cannot install ${local.join(', ')}. Commit those skills to the repo's .claude/ folder or publish them in a marketplace.`]);
+  if(S.steps.some(s=>s.gate?.onFail?.startsWith('back:')))W.push(['','A gate that goes back to an earlier step cannot loop in Actions: the run fails and names the step to re-run from.']);
+  if(S.steps.some(s=>s.gate?.check==='human'))W.push(['',`Human gates wait on the GitHub environment "${g.envName}": create it under Settings > Environments and add required reviewers.`]);
+  W.push(['',`Save as .github/workflows/${slug(S.name)}.yml in the repo the skills should work on.`]);
+  return W}
+function outGh(){
+  const g=G(),st=S.steps;if(!st.length)return '# Add steps to generate a workflow.';
+  const items=st.map(s=>byId.get(s.id)),d=ghDefaults(),name=S.name||'Composed workflow',sl=slug(S.name);
+  const plugins=new Map(),writes=new Set(),needs=new Set();
+  st.forEach((s,ix)=>{const i=items[ix];if(i)plugins.set(i.plugin,i.market);const ag=byId.get(s.gate?.agent);if(s.gate?.check==='agent'&&ag)plugins.set(ag.plugin,ag.market);
+    ((i?.c||i?.w)?.writes||[]).forEach(w=>writes.add(w.split(':')[0]));(i?.c?.needs||[]).forEach(n=>needs.add(n))});
+  plugins.delete('user');
+  const anyWriter=st.some((s,ix)=>(items[ix]?.c||items[ix]?.w)?.writes?.length),soft=st.some(s=>s.gate?.check==='human'&&s.gate.level==='SOFT');
+  const res=[...writes,...needs].map(RES),sec=[['CLAUDE_CODE_OAUTH_TOKEN','secrets.CLAUDE_CODE_OAUTH_TOKEN'],['GH_TOKEN','secrets.PLUGINS_REPO_TOKEN || secrets.GITHUB_TOKEN']];
+  [...new Set([...res.flatMap(r=>r.secrets||[]),...(g.notify?['NOTIFY_WEBHOOK_URL']:[])])].forEach(k=>sec.push([k,`secrets.${k}`]));
+  const envBlock=sec.map(([k,v])=>`${k}: ${X(v)}`).join('\n');
+  const rl=g.runner.split(',').map(x=>x.trim()).filter(Boolean),runsOn=rl.length>1?`[${rl.join(', ')}]`:(rl[0]||'ubuntu-latest');
+  const mk=[...new Set(plugins.values())].filter(m=>MARKETS[m]);
+  const keys=Object.keys(TYPES).filter(t=>!['text','report'].includes(t)).join(', ');
+  const setup=['set -euo pipefail','npm i -g @anthropic-ai/claude-code@latest',
+    'git config --global url."https://x-access-token:${GH_TOKEN}@github.com/".insteadOf "https://github.com/"',
+    ...mk.map(m=>`claude plugin marketplace add ${MARKETS[m]}`),
+    ...[...plugins].filter(([,m])=>MARKETS[m]).map(([p,m])=>`claude plugin install ${p}@${m}`),
+    ...new Set(res.flatMap(r=>r.setup||[])),
+    'mkdir -p .wf',"cat > .wf/run-step.sh <<'WF_EOF'",$('tpl-run').textContent.trim().replace('__WF_KEYS__',keys),'WF_EOF',"cat > .wf/gate.sh <<'WF_EOF'",$('tpl-gate').textContent.trim(),'WF_EOF','claude mcp list || true'].join('\n');
+  const stepY=ix=>{const s=st[ix],i=items[ix],gt=s.gate&&s.gate.check!=='human'?s.gate:null;
+    const cl=!i?s.id:i.kind==='agent'?`Use the ${i.id} subagent with these arguments:`:call(i);
+    const env=[`STEP_ARGS: ${yq(ghArgs(s.args,d))}`];
+    if((i?.c||i?.w)?.writes?.length)env.push(`DRY_RUN: ${X('inputs.dry_run || false')}`);
+    if(gt){env.push(`GATE_DETAIL: ${yq(gt.detail||'the step did what it was asked')}`);if(gt.check==='agent')env.push(`GATE_AGENT: ${yq(gt.agent)}`);if(gt.onFail?.startsWith('back:'))env.push(`GATE_BACK: "${gt.onFail.slice(5)}"`)}
+    const one=`bash .wf/run-step.sh ${ix+1} ${sq(cl)}${gt?` && bash .wf/gate.sh ${ix+1} ${gt.check}`:''}`;
+    const body=gt?.onFail==='retry'?`for attempt in 1 2; do\n  if ${one}; then exit 0; fi\n  echo "::warning::step ${ix+1} attempt $attempt failed"\ndone\nexit 1`:one;
+    const mins=(gt?.onFail==='retry'?2:1)*(g.minutes*(gt?2:1))+5;
+    return `- name: ${yq(`Step ${ix+1}: ${i?.name||s.id}`)}\n  timeout-minutes: ${mins}\n  env:\n${ind(env.join('\n'),4)}\n  run: |\n${ind(body,4)}`};
+  const parts=[[]],gates=[];
+  st.forEach((s,ix)=>{parts[parts.length-1].push(ix);if(s.gate?.check==='human'&&ix<st.length-1){gates.push({after:ix,g:s.gate});parts.push([])}});
+  const jobs=[];
+  parts.forEach((p,pi)=>{
+    if(pi){const gt=gates[pi-1],aj=`approve-${gt.after+1}`;
+      jobs.push([`${aj}:`,`  needs: part-${pi}`,...(gt.g.level==='SOFT'?[`  if: ${X('!inputs.unattended')}`]:[]),'  runs-on: ubuntu-latest',`  environment: ${yq(g.envName||'workflow-approval')}`,'  steps:',
+        `    - name: ${yq(`Approved after step ${gt.after+1}: ${gt.g.detail||'continue'}`)}`,`      run: echo "Approved, continuing with step ${gt.after+2}"`].join('\n'))}
+    const id=`part-${pi+1}`,L=[`${id}:`];
+    if(pi){const pj=`part-${pi}`,aj=`approve-${gates[pi-1].after+1}`;L.push(`  needs: [${pj}, ${aj}]`);
+      if(gates[pi-1].g.level==='SOFT')L.push(`  if: ${X(`!cancelled() && needs.${pj}.result == 'success' && (needs.${aj}.result == 'success' || needs.${aj}.result == 'skipped')`)}`)}
+    L.push(`  runs-on: ${runsOn}`,`  timeout-minutes: ${p.length*(g.minutes*2+8)+15}`,'  env:',ind(envBlock,4),'  steps:');
+    const ss=['- uses: actions/checkout@v5'];
+    if(pi)ss.push(`- uses: actions/download-artifact@v5\n  with:\n    name: wf-state-part-${pi}\n    path: .wf`,'- name: Restore changes from earlier steps\n  run: |\n    if [ -s .wf/workspace.patch ]; then git apply --whitespace=nowarn .wf/workspace.patch; fi');
+    ss.push(`- name: Set up Claude, plugins and MCP servers\n  run: |\n${ind(setup,4)}`);
+    p.forEach(ix=>ss.push(stepY(ix)));
+    const last=pi===parts.length-1;
+    if(!last)ss.push("- name: Save changes for the next part\n  if: always()\n  run: |\n    git add -A -- . ':!.wf'\n    git diff --cached --binary > .wf/workspace.patch");
+    ss.push(`- uses: actions/upload-artifact@v6\n  if: always()\n  with:\n    name: ${last?'wf-logs':`wf-state-part-${pi+1}`}\n    path: .wf/\n    include-hidden-files: true\n    retention-days: ${last?14:7}`);
+    L.push(ind(ss.join('\n'),4));jobs.push(L.join('\n'))});
+  if(g.notify){const all=[...parts.map((_,i)=>`part-${i+1}`),...gates.map(x=>`approve-${x.after+1}`)];
+    jobs.push(['notify:',`  needs: [${all.join(', ')}]`,`  if: ${X('always()')}`,'  runs-on: ubuntu-latest','  env:',`    NOTIFY_WEBHOOK_URL: ${X('secrets.NOTIFY_WEBHOOK_URL')}`,`    STATUS: ${X("contains(needs.*.result, 'failure') && 'failed' || contains(needs.*.result, 'cancelled') && 'cancelled' || 'completed'")}`,
+      `    RUN_URL: ${X("format('{0}/{1}/actions/runs/{2}', github.server_url, github.repository, github.run_id)")}`,`    TITLE: ${yq(name)}`,'  steps:','    - name: Post the result','      if: env.NOTIFY_WEBHOOK_URL != \'\'','      run: |',
+      ind(`PAYLOAD=$(jq -n --arg t "$TITLE: $STATUS $RUN_URL" '{text:$t}')\ncurl -sS -o /dev/null -w "%{http_code}\\n" -X POST -H "Content-Type: application/json" -d "$PAYLOAD" "$NOTIFY_WEBHOOK_URL" || true`,8)].join('\n'))}
+  const first=S.inputs[0],inp=[];
+  S.inputs.forEach(t=>inp.push(`${inName(t)}:\n  description: ${yq(lbl(t))}\n  required: true\n  type: string${d[t]?`\n  default: ${yq(d[t])}`:''}`));
+  inp.push(`model:\n  description: "Claude model"\n  required: false\n  type: choice\n  default: ${g.model}\n  options:\n    - sonnet\n    - opus\n    - haiku`);
+  if(soft)inp.push('unattended:\n  description: "Skip the SOFT approval gates"\n  required: false\n  type: boolean\n  default: false');
+  if(anyWriter)inp.push('dry_run:\n  description: "Pass --dry-run to every step that writes outside the repo"\n  required: false\n  type: boolean\n  default: false');
+  const W=ghWarn().map(([,m])=>`# ${m}`);
+  return [`# ${name}: generated by the Workflow composer on ${new Date().toLocaleDateString('en-CA')}.`,
+    CK.red?`# CHAIN CHECK FAILED: ${CK.red} blocking problem(s). Do not run this workflow as is.`:`# Chain check: ${CK.amb?`${CK.amb} warning(s)`:'passed'}.`,
+    `# Secrets: ${sec.map(([k])=>k).filter(k=>k!=='GH_TOKEN').join(', ')}, and PLUGINS_REPO_TOKEN if this repo's GITHUB_TOKEN cannot read a private plugin marketplace.`,...W,
+    `name: ${yq(name)}`,`run-name: ${yq(first?`${name}: ${X(`inputs.${inName(first)}${d[first]?` || '${d[first].replace(/'/g,"''")}'`:` || github.event_name`}`)}`:name)}`,'',
+    'on:','  workflow_dispatch:','    inputs:',ind(inp.join('\n'),6),...(g.cron&&cronOk(g.cron)?['  schedule:',`    - cron: ${yq(g.cron.trim())}`]:[]),'',
+    'concurrency:',`  group: ${yq(`${sl}-${first?X(`github.event.inputs.${inName(first)} || github.run_id`):X('github.run_id')}`)}`,'  cancel-in-progress: true','',
+    'permissions:',`  contents: ${writes.has('github')?'write':'read'}`,...(writes.has('github')?['  pull-requests: write']:[]),'',
+    'env:',`  MODEL: ${X(`inputs.model || '${g.model}'`)}`,`  STEP_TIMEOUT: "${g.minutes}"`,'',
+    'jobs:',ind(jobs.join('\n\n'),2),''].join('\n')}
+function outPr(){const r=G().repo;if(!r||!S.steps.length)return '';
+  const name=S.name||'Composed workflow',f=`.github/workflows/${slug(S.name)}.yml`,title=`Add the ${name} workflow`;
+  const body=[`Adds ${f}, generated by the Workflow composer.`,'',...S.steps.map((s,ix)=>`${ix+1}. ${call(byId.get(s.id))||s.id} ${s.args||''}`.trim()),'','Check the secrets and the approval environment it names before you merge.'].join('\n');
+  return ['set -euo pipefail',`repo=${sq(r)}`,`branch="workflow/${slug(S.name)}-$(date +%Y%m%d%H%M%S)"`,'dir=$(mktemp -d)',`trap 'rm -rf "$dir"' EXIT`,
+    'gh repo clone "$repo" "$dir" -- --depth 1 --quiet','cd "$dir"','git switch --quiet -c "$branch"','mkdir -p .github/workflows',
+    `cat > ${sq(f)} <<'WFC_YML_EOF'`,outGh(),'WFC_YML_EOF',`git add ${sq(f)}`,`git commit --quiet -m ${sq(title)}`,'git push --quiet -u origin "$branch"',
+    `gh pr create --repo "$repo" --head "$branch" --title ${sq(title)} --body ${sq(body)}`].join('\n')}
+function ghFill(){const g=G();$('gp').value=REPOS.includes(g.repo)?g.repo:'';$('gr').value=g.runner;$('gc').value=g.cron;$('gm').value=g.model;$('gt').value=g.minutes;$('ge').value=g.envName;$('gn').checked=g.notify}
+const TABS=[['prompt','Run prompt',outPrompt],['gh','GitHub Actions',outGh],['json','JSON',outJson]];
+function renderOut(){
+  $('tabs').innerHTML=TABS.map(([k,l])=>`<button role="tab" data-t="${k}" aria-selected="${tab===k}">${l}</button>`).join('');
+  $('out').textContent=TABS.find(t=>t[0]===tab)[2]();
+  $('ghopts').hidden=tab!=='gh';
+  if(tab==='gh'){const p=outPr();$('prout').textContent=p||(S.steps.length?'Choose a repository to get the command.':'Add steps first.');$('prcopy').disabled=!p}
+  if(tab==='gh')$('ghnote').innerHTML=ghWarn().map(([c,m])=>`<li class="${c}">${esc(m)}</li>`).join('');
+}
+function chipsIn(){$('ins').innerHTML=START.map(t=>`<button data-in="${t}" aria-pressed="${S.inputs.includes(t)}">${esc(lbl(t))}</button>`).join('')}
+function render(){renderTrack();chipsIn();ghFill();paint();lint();renderOut();save()}
+function soft(){paint();lint();renderOut();save()}
+
+const gt=g=>g&&{level:'HARD',check:'human',agent:'',detail:'',onFail:'stop',...g};
+// a template shows only when every skill and agent it uses is installed
+const TEMPLATES=(CFG.templates||[]).filter(t=>t.wf.steps.every(s=>byId.has(s.id)&&(!s.gate?.agent||byId.has(s.gate.agent))))
+  .map(t=>({...t,wf:{...t.wf,steps:t.wf.steps.map(s=>({id:s.id,args:s.args||'',role:s.role||roleOf(byId.get(s.id)),gate:gt(s.gate)||null}))}}));
+const chain=t=>t.wf.steps.map(s=>byId.get(s.id)?.name||s.id).join(' → ');
+function loadTpl(k){const t=TEMPLATES.find(x=>x.k===k);if(!t)return;snap();S={...blank(),...JSON.parse(JSON.stringify(t.wf)),gh:S.gh};S.steps=S.steps.filter(s=>byId.has(s.id)).map(s=>({...s,uid:uid++}));render()}
+const tplCards=()=>`<div class="tpls">${TEMPLATES.map(t=>`<div class="tpl"><div><h3>${esc(t.title)}</h3><p>${esc(t.blurb)}</p></div><div class="mini" role="img" aria-label="${esc(chain(t))}">${t.wf.steps.map((s,k)=>`<span class="ms"><i>${k+1}</i>${esc(byId.get(s.id)?.name||s.id)}${s.gate&&k<t.wf.steps.length-1?`<span class="mg ${s.gate.level}"></span>`:''}</span>`).join('')}</div><button data-tpl="${t.k}">Use this template</button></div>`).join('')}</div>`;
+
+$('list').addEventListener('click',e=>{const a=e.target.closest('[data-add]');if(a){addStep(byId.get(a.dataset.add));return}
+  const p=e.target.closest('.it p');if(p)p.parentElement.classList.toggle('open')});
+$('route').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;const el=$('step-'+b.dataset.go);el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});el.querySelector('input')?.focus({preventScroll:true})});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){filt.kind=b.dataset.k;chips();renderList();$('list').scrollTop=0}});
+$('q').addEventListener('input',e=>{filt.q=e.target.value;renderList()});
+$('pl').addEventListener('change',e=>{filt.plugin=e.target.value;renderList()});
+[['wn','name'],['gl','goal'],['tr','trigger']].forEach(([id,k])=>$(id).addEventListener('input',e=>{S[k]=e.target.value;soft()}));
+[['mr','maxRounds'],['st','stall']].forEach(([id,k])=>$(id).addEventListener('change',e=>{S[k]=Math.max(1,parseInt(e.target.value)||1);render()}));
+$('ins').addEventListener('click',e=>{const b=e.target.closest('[data-in]');if(!b)return;snap();const t=b.dataset.in;S.inputs=S.inputs.includes(t)?S.inputs.filter(x=>x!==t):[...S.inputs,t];render()});
+$('md').addEventListener('change',e=>{snap();S.mode=e.target.value;render()});
+$('track').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+  if(d.mv){const[ix,dir]=d.mv.split(':').map(Number);snap();const s=S.steps;[s[ix],s[ix+dir]]=[s[ix+dir],s[ix]];render()}
+  else if(d.rm){snap();S.steps.splice(+d.rm,1);render()}
+  else if(d.g){snap();S.steps[+d.g].gate={level:'HARD',check:'human',agent:'',detail:'',onFail:'stop'};render()}
+  else if(d.rg){snap();S.steps[+d.rg].gate=null;render()}
+  else if(d.tpl)loadTpl(d.tpl);
+  else if(d.st){const i=byId.get(d.st);addStep(i,startGroups(i)[+d.sg]||[])}});
+$('track').addEventListener('input',e=>{const t=e.target,d=t.dataset;
+  if(d.a){S.steps[+d.a].args=t.value;soft()}
+  else if(d.f==='detail'){S.steps[+d.i].gate.detail=t.value;soft()}});
+$('track').addEventListener('change',e=>{const t=e.target,d=t.dataset;
+  if(d.r){snap();S.steps[+d.r].role=t.value;soft()}
+  else if(d.f&&d.f!=='detail'){snap();S.steps[+d.i].gate[d.f]=t.value;render()}});
+const setGh=(k,v)=>{S.gh={...G(),[k]:v};soft()};
+[['gr','runner'],['gc','cron'],['ge','envName']].forEach(([id,k])=>$(id).addEventListener('input',e=>setGh(k,e.target.value)));
+$('gm').addEventListener('change',e=>setGh('model',e.target.value));
+$('gp').innerHTML=`<option value="">${REPOS.length?'Choose a repository':'No repositories: rebuild with gh logged in'}</option>`+[...new Set(REPOS.map(r=>r.split('/')[0]))].map(o=>`<optgroup label="${esc(o)}">${REPOS.filter(r=>r.startsWith(o+'/')).map(r=>`<option value="${esc(r)}">${esc(r.slice(o.length+1))}</option>`).join('')}</optgroup>`).join('');
+$('gp').addEventListener('change',e=>{setGh('repo',e.target.value);$('prmsg').textContent=''});
+$('prcopy').addEventListener('click',async()=>{const t=outPr();try{await navigator.clipboard.writeText(t);$('prmsg').textContent='Copied. Paste it into a terminal: it opens the PR with your own gh login.'}catch(err){$('prd').open=true;const r=document.createRange();r.selectNodeContents($('prout'));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);$('prmsg').textContent='Copy is blocked here: the command is selected, press Cmd+C.'}});
+$('gt').addEventListener('change',e=>setGh('minutes',Math.min(60,Math.max(1,parseInt(e.target.value)||15))));
+$('gn').addEventListener('change',e=>setGh('notify',e.target.checked));
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b){tab=b.dataset.t;renderOut()}});
+$('tpl').innerHTML+=TEMPLATES.map(t=>`<option value="${t.k}">${esc(t.title)}</option>`).join('');
+$('tpl').addEventListener('change',e=>{loadTpl(e.target.value);e.target.value=''});
+$('clear').addEventListener('click',()=>{snap();S=blank();render()});
+$('undo').addEventListener('click',()=>{const h=hist.pop();if(h){S=JSON.parse(h);render()}$('undo').disabled=!hist.length});
+$('copy').addEventListener('click',async()=>{const t=$('out').textContent;try{await navigator.clipboard.writeText(t);$('copied').textContent='Copied.'}catch(err){const r=document.createRange();r.selectNodeContents($('out'));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);$('copied').textContent='Copy is blocked here: the text is selected, press Cmd+C.'}});
+$('doimp').addEventListener('click',()=>{try{const j=JSON.parse($('imp').value);if(!Array.isArray(j.steps))throw new Error('no steps array');snap();
+  S={...blank(),...j,steps:j.steps.filter(s=>s&&typeof s.id==='string').map(s=>({id:s.id,args:String(s.args||''),role:['discover','act','verify','report'].includes(s.role)?s.role:'act',gate:s.gate?{level:s.gate.level==='SOFT'?'SOFT':'HARD',check:['human','agent','predicate'].includes(s.gate.check)?s.gate.check:'human',agent:String(s.gate.agent||''),detail:String(s.gate.detail||''),onFail:String(s.gate.onFail||'stop')}:null,uid:uid++}))};
+  S.inputs=Array.isArray(j.inputs)?j.inputs.filter(t=>START.includes(t)):[];delete S.version;
+  const jg=j.gh&&typeof j.gh==='object'?j.gh:null;if(jg)S.gh={...ghDef(),runner:String(jg.runner||'ubuntu-latest'),cron:String(jg.cron||''),model:['sonnet','opus','haiku'].includes(jg.model)?jg.model:'sonnet',minutes:Math.min(60,Math.max(1,parseInt(jg.minutes)||15)),envName:String(jg.envName||'workflow-approval'),notify:!!jg.notify,repo:REPOS.includes(jg.repo)?jg.repo:''};else delete S.gh;$('impmsg').textContent=`Imported ${S.steps.length} steps.`;render()}catch(err){$('impmsg').textContent=`Not imported: ${err.message}`}});
+chips();renderList();render();
+}
+</script>
+</body>
+</html>

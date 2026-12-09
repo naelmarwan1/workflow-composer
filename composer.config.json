@@ -1,0 +1,84 @@
+{
+  "_about": "Vocabulary, contracts and templates for the composer. Edit freely: build_inventory.py validates it and drops contracts for skills you have not installed. Contracts below were read from each SKILL.md on 2026-12-09.",
+  "types": {
+    "_about": "Values that flow between steps. label: shown in the page. match: JS regex that finds the value in a step's arguments. start: can be handed in when the workflow starts. qualifier: qualifies another input (never names a starter group).",
+    "issue_key": {"label": "issue key", "match": "\\b[A-Z][A-Z0-9]+-\\d+\\b", "start": true},
+    "pr_number": {"label": "PR number", "match": "(?<![\\w=./-])#?\\d{1,5}(?![\\w./-])", "start": true},
+    "doc": {"label": "document (spec, PRD or page)", "match": "\\.(md|txt|pdf|docx)\\b|https?://\\S+", "start": true},
+    "branch": {"label": "branch (--branch)", "match": "--branch[= ]\\S+", "start": true},
+    "env": {"label": "environment (--env)", "match": "--env[= ]\\S+", "start": true, "qualifier": true},
+    "plan": {"label": "plan"},
+    "code_change": {"label": "code change"},
+    "text": {"label": "a free-text argument"},
+    "verdict": {"label": "verdict"},
+    "report": {"label": "report"}
+  },
+  "systems": {
+    "_about": "Outward systems a skill writes to. notify: a write that only sends a message (a warning, not a blocker). secrets / setup: added to the GitHub Actions export when a step writes here or needs it.",
+    "github": {"label": "GitHub"},
+    "jira": {"label": "Jira", "secrets": ["ATLASSIAN_API_TOKEN", "ATLASSIAN_EMAIL"],
+             "setup": ["AUTH=\"$(printf '%s' \"${ATLASSIAN_EMAIL}:${ATLASSIAN_API_TOKEN}\" | base64 | tr -d '\\n')\"",
+                       "claude mcp add --transport http atlassian https://mcp.atlassian.com/v2/mcp --header \"Authorization: Basic ${AUTH}\""]},
+    "confluence": {"label": "Confluence", "secrets": ["ATLASSIAN_API_TOKEN", "ATLASSIAN_EMAIL"],
+                   "setup": ["AUTH=\"$(printf '%s' \"${ATLASSIAN_EMAIL}:${ATLASSIAN_API_TOKEN}\" | base64 | tr -d '\\n')\"",
+                             "claude mcp add --transport http atlassian https://mcp.atlassian.com/v2/mcp --header \"Authorization: Basic ${AUTH}\""]},
+    "linear": {"label": "Linear", "secrets": ["LINEAR_API_KEY"]},
+    "slack": {"label": "Slack", "notify": true, "secrets": ["SLACK_BOT_TOKEN"]},
+    "teams": {"label": "Teams", "notify": true, "secrets": ["TEAMS_WEBHOOK_URL"]},
+    "email": {"label": "email", "notify": true},
+    "db": {"label": "a database"},
+    "deploy": {"label": "a deployment"}
+  },
+  "needs": {
+    "_about": "What the machine running a step needs. network: a GitHub-hosted runner cannot reach it.",
+    "vpn": {"label": "VPN", "network": true},
+    "db": {"label": "a database connection", "network": true},
+    "browser": {"label": "a browser (Playwright)",
+                "setup": ["npm i -g @playwright/mcp@latest", "npx playwright install --with-deps chromium", "claude mcp add playwright -- npx -y @playwright/mcp@latest"]}
+  },
+  "contracts": {
+    "_about": "Keyed plugin:name (user:name for ~/.claude/skills). in = alternative input groups (one group must be fully available). out: 'type', 'type?' (may produce nothing), 'type:--flag' (only with that flag). writes: outward systems, 'system:--flag' = only with that flag; --dry-run / --no-post suppress writes. own_gate: the skill asks for approval itself; the listed flags (a|b) skip that prompt. needs: keys of needs or systems.",
+    "agent-skills:spec-driven-development": {"in": [["text"], ["doc"]], "out": ["doc"]},
+    "agent-skills:planning-and-task-breakdown": {"in": [["doc"], ["text"]], "out": ["plan"]},
+    "agent-skills:incremental-implementation": {"in": [["plan"], ["text"]], "out": ["code_change"]},
+    "agent-skills:test-driven-development": {"in": [["text"], ["issue_key"], ["plan"]], "out": ["code_change"]},
+    "agent-skills:debugging-and-error-recovery": {"in": [["text"], ["issue_key"]], "out": ["code_change"]},
+    "agent-skills:code-review-and-quality": {"in": [["code_change"], ["pr_number"]], "out": ["verdict"]},
+    "agent-skills:git-workflow-and-versioning": {"in": [["code_change"]], "out": ["pr_number?"], "writes": ["github"]},
+    "agent-skills:code-reviewer": {"in": [["code_change"], ["pr_number"]], "out": ["verdict"]},
+    "agent-skills:security-auditor": {"in": [["code_change"], ["pr_number"]], "out": ["verdict"]},
+    "agent-skills:test-engineer": {"in": [["code_change"], ["plan"]], "out": ["verdict"]},
+    "atlassian:triage-issue": {"in": [["text"]], "out": ["issue_key?"], "writes": ["jira"], "own_gate": ""},
+    "atlassian:spec-to-backlog": {"in": [["doc"]], "out": ["issue_key"], "writes": ["jira"], "own_gate": ""},
+    "atlassian:capture-tasks-from-meeting-notes": {"in": [["doc"], ["text"]], "out": ["issue_key"], "writes": ["jira"], "own_gate": ""},
+    "atlassian:generate-status-report": {"in": [], "out": ["doc"], "writes": ["confluence"], "own_gate": ""},
+    "pm-execution:create-prd": {"in": [["text"]], "out": ["doc"]},
+    "pm-execution:user-stories": {"in": [["doc"], ["text"]], "out": ["doc"]},
+    "pm-execution:test-scenarios": {"in": [["doc"]], "out": ["doc"]},
+    "pm-execution:release-notes": {"in": [["issue_key"], ["doc"], ["text"]], "out": ["doc"]},
+    "codex:review": {"in": [["code_change"]], "out": ["verdict"]},
+    "codex:adversarial-review": {"in": [["code_change"]], "out": ["verdict"]}
+  },
+  "writes_only": {
+    "_about": "Skills with no full contract, checked only for the outward systems they write to (same writes / own_gate rules)."
+  },
+  "templates": [
+    {"k": "idea-pr", "title": "Idea to reviewed PR", "blurb": "Spec an idea, plan it, build it in slices with a reviewer agent, then open the PR and review it.",
+     "wf": {"name": "Idea to reviewed PR", "goal": "The idea ships as a reviewed pull request", "trigger": "On demand", "inputs": [], "steps": [
+       {"id": "agent-skills:spec-driven-development", "args": "Add CSV export to the reports page", "role": "discover", "gate": {"detail": "the spec says what done means"}},
+       {"id": "agent-skills:planning-and-task-breakdown", "role": "act", "gate": {"detail": "tasks are small and ordered"}},
+       {"id": "agent-skills:incremental-implementation", "role": "act", "gate": {"level": "SOFT", "check": "agent", "agent": "agent-skills:code-reviewer", "detail": "correct, readable, no regressions", "onFail": "retry"}},
+       {"id": "agent-skills:git-workflow-and-versioning", "args": "open a pull request", "role": "act"},
+       {"id": "agent-skills:code-review-and-quality", "role": "verify", "gate": {"detail": "a reviewer approves the PR"}}]}},
+    {"k": "prd-backlog", "title": "PRD to Jira backlog", "blurb": "Write a PRD, turn it into user stories, approve them, then create the Jira backlog.",
+     "wf": {"name": "PRD to Jira backlog", "goal": "The feature has an approved PRD and a Jira backlog", "trigger": "On demand", "inputs": [], "steps": [
+       {"id": "pm-execution:create-prd", "args": "Team calendar sharing", "role": "discover", "gate": {"detail": "the PRD is the right scope"}},
+       {"id": "pm-execution:user-stories", "role": "act", "gate": {"detail": "every story has acceptance criteria"}},
+       {"id": "atlassian:spec-to-backlog", "role": "act", "gate": {"level": "SOFT", "detail": "the tickets look right"}}]}},
+    {"k": "bug-fix", "title": "Bug report to fix", "blurb": "Triage a bug report in Jira, fix it test-first with a test-engineer check, then review the change.",
+     "wf": {"name": "Bug report to fix", "goal": "The bug is filed and fixed with a test that proves it", "trigger": "A bug is reported", "inputs": [], "steps": [
+       {"id": "atlassian:triage-issue", "args": "Login fails with a 500 after the password reset", "role": "discover", "gate": {"detail": "it is a real bug, not a duplicate"}},
+       {"id": "agent-skills:debugging-and-error-recovery", "args": "<issue_key>", "role": "act", "gate": {"level": "SOFT", "check": "agent", "agent": "agent-skills:test-engineer", "detail": "a test reproduces the bug and now passes"}},
+       {"id": "agent-skills:code-review-and-quality", "role": "verify", "gate": {"detail": "a reviewer approves the fix"}}]}}
+  ]
+}

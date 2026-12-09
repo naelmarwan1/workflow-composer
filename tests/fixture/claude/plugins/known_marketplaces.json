@@ -1,0 +1,2 @@
+{"demo-market": {"source": {"source": "github", "repo": "example/demo-plugins"}},
+ "local-market": {"source": {"source": "directory", "path": "/somewhere/local"}}}

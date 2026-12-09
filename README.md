@@ -1,0 +1,75 @@
+# Workflow composer
+
+A single-page tool that lists every Claude Code skill, command and agent you have installed and lets you chain them into a workflow with gates between steps. A route diagram shows the chain as track sections and signals; a chain check marks each step red (will fail), amber (risky) or green, and says why:
+
+- an input that no earlier step produces and nobody hands in,
+- an output nothing checks before a later step publishes it,
+- a write to an outside system (GitHub, Jira, a database…) with no human gate in front of it.
+
+It exports the workflow as a **run prompt** to paste into a Claude Code session, a **GitHub Actions workflow** (jobs split at human gates, an approval environment, dry-run and unattended inputs, optional webhook notification), a one-line command that opens that workflow as a PR, or **JSON** for import.
+
+## Build
+
+```bash
+python3 build_inventory.py        # writes index.html; open it in a browser
+```
+
+It reads `~/.claude/plugins/installed_plugins.json` (every installed plugin's `skills/`, `commands/` and `agents/`), your own `~/.claude/skills` and `~/.claude/agents`, and `composer.config.json`. With `gh` logged in it also lists the repos you can push to, for the PR command.
+
+| Flag | Default |
+|---|---|
+| `--claude-dir DIR` | `~/.claude` |
+| `--config FILE` | `composer.config.json` |
+| `--local FILE` or `--no-local` | `composer.local.json`, when it exists |
+| `--out FILE` | `index.html` |
+| `--repos a/b,c/d` or `--no-repos` | ask `gh` for your own and your orgs' repos |
+
+Python 3.9+, no dependencies. The page is one self-contained file with no external requests; state is kept in `localStorage`.
+
+## Config: `composer.config.json`
+
+Only skills with a **contract** get their inputs and outputs checked; others show grey. Contracts are hand-written from each `SKILL.md`, keyed `plugin:name` (`user:name` for `~/.claude/skills`). Contracts for skills you have not installed are dropped at build time, and a template shows only when everything it uses is installed.
+
+| Key | What it holds |
+|---|---|
+| `types` | values that flow between steps: `label`, `match` (JS regex that finds it in a step's arguments), `start` (can be handed in at the start), `qualifier` |
+| `systems` | outward systems a skill writes to: `label`, `notify` (a message-only write is a warning, not a blocker), `secrets` and `setup` lines for the Actions export |
+| `needs` | what the machine running a step needs: `label`, `network` (a GitHub-hosted runner can't reach it), `secrets`, `setup` |
+| `contracts` | `in` (alternative input groups), `out` (`type`, `type?` may produce none, `type:--flag` only with a flag), `writes` (`system` or `system:--flag`), `own_gate` (the skill asks for approval itself; listed flags skip it), `needs` |
+| `writes_only` | skills checked only for what they write |
+| `templates` | starter workflows: `k`, `title`, `blurb`, `wf` (name, goal, trigger, inputs, steps with optional gates) |
+
+`--dry-run` and `--no-post` in a step's arguments suppress its writes. The shipped config covers a few public plugins (addyosmani/agent-skills, the official atlassian plugin, phuryn/pm-skills, openai/codex-plugin-cc).
+
+## Your own contracts: `composer.local.json`
+
+Put your own contracts, types, systems and templates in `composer.local.json` next to the default config. It is git-ignored, so you keep it when you pull, and it is layered on top of `composer.config.json` at build time:
+
+- An entry replaces the default entry with the same key; `null` removes it.
+- A skill you put in `contracts` leaves `writes_only`, and the other way round.
+- A template replaces the one with the same `k`; `{"k": "...", "remove": true}` removes it; a new `k` is added.
+
+```json
+{
+  "types": {"ticket": {"label": "ticket key", "match": "\\bTCK-\\d+\\b", "start": true}},
+  "contracts": {
+    "my-plugin:ship-ticket": {"in": [["ticket"]], "out": ["pr_number"], "writes": ["github"]},
+    "codex:adversarial-review": null
+  },
+  "templates": [{"k": "bug-fix", "remove": true}]
+}
+```
+
+The merged result is validated as one config; an error names both files. Use `--no-local` to build without it.
+
+## Tests
+
+```bash
+python3 tests/run_ui_tests.py
+```
+
+Builds the page from `tests/fixture/` (a fake `~/.claude` and its own config), then runs `tests/ui-tests.js` in headless Chrome at 1280, 768 and 360px and in the dark theme. It also builds the default config against the fixture, so a config error fails the run, and checks the overlay merge with `tests/fixture/local.json`. Your own `composer.local.json` is never read by the tests. Set `CHROME` to use another Chrome binary.
+
+## Design
+
+`DESIGN.md` records the visual system (a signal-box interlocking panel). The display face, Barlow Semi Condensed 600, is under the SIL Open Font License 1.1 and is inlined into the page at build time.
