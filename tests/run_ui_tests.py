@@ -54,8 +54,37 @@ def check_merge():
     assert "extra:push-fix" not in back["contracts"], "writes_only entry leaves contracts"
 
 
+def check_gh_users():
+    import build_inventory as bi
+    fake = {  # login -> owner -> [(repo, permission)]
+        "me": {"me": [("me/app", "ADMIN"), ("me/old", "READ")], "acme": [("acme/web", "WRITE")]},
+        "work": {"work": [("work/svc", "WRITE")], "acme": [("acme/web", "MAINTAIN")]},
+    }
+    def gh(*args, token=None):
+        if args[:2] == ("auth", "token"):
+            return f"tok-{args[3]}" if args[3] in fake else None
+        if args[:2] == ("auth", "status"):
+            return json.dumps({"hosts": {"github.com": [{"login": "me", "state": "success"}, {"login": "work", "state": "success"},
+                                                         {"login": "gone", "state": "error"}]}})
+        login = token[4:] if token else "me"
+        if args[1] == "user":
+            return login
+        if args[1] == "user/orgs":
+            return "\n".join(o for o in fake[login] if o != login)
+        return json.dumps([{"nameWithOwner": n, "viewerPermission": p} for n, p in fake[login][args[2]]])
+    real, bi.gh = bi.gh, gh
+    try:
+        assert bi.repos() == ["me/app", "acme/web"], bi.repos()
+        assert bi.repos(["work"]) == ["work/svc", "acme/web"], "runs as the named login"
+        assert bi.repos(bi.gh_logins("all")) == ["me/app", "acme/web", "work/svc"], "all: merged, deduped, failed login skipped"
+        assert bi.repos(bi.gh_logins("work, nobody")) == ["work/svc", "acme/web"], "unknown login skipped"
+    finally:
+        bi.gh = real
+
+
 def main():
     check_merge()
+    check_gh_users()
     with tempfile.TemporaryDirectory() as d:
         log = build(FIX / "config.json", pathlib.Path(d) / "overlay.html", FIX / "local.json")
         assert "11 contracts, 1 writes-only" in log and "local overlay" in log, log

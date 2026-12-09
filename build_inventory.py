@@ -2,11 +2,11 @@
 """Scan the installed Claude Code plugins and user skills; inline them and the config into the composer page.
 
 Usage: build_inventory.py [--claude-dir ~/.claude] [--config composer.config.json] [--out index.html]
-                          [--local composer.local.json | --no-local] [--repos owner/a,owner/b | --no-repos]
+                          [--local composer.local.json | --no-local] [--repos owner/a,owner/b | --no-repos | --gh-user login,login|all]
 """
 from __future__ import annotations
 
-import argparse, base64, datetime, json, pathlib, re, subprocess, sys
+import argparse, base64, datetime, json, os, pathlib, re, subprocess, sys
 
 HERE = pathlib.Path(__file__).parent
 
@@ -77,22 +77,45 @@ def scan(claude_dir):
     return items, markets
 
 
-def gh(*args):
+def gh(*args, token=None):
+    env = {**os.environ, "GH_TOKEN": token} if token else None  # run as one login instead of the active one
     try:
-        r = subprocess.run(["gh", *args], capture_output=True, text=True, timeout=60, check=False)
+        r = subprocess.run(["gh", *args], capture_output=True, text=True, timeout=60, check=False, env=env)
     except (OSError, subprocess.TimeoutExpired):
         return None
     return r.stdout if r.returncode == 0 else None
 
 
-def repos():
-    """Repositories you can push to: your own and those of your orgs. Empty when gh is missing or logged out."""
-    me = (gh("api", "user", "--jq", ".login") or "").strip()
-    owners = ([me] if me else []) + (gh("api", "user/orgs", "--jq", ".[].login") or "").split()
+def gh_logins(which):
+    """The logins named in --gh-user, or for "all" every github.com account gh is logged in to."""
+    if which.strip() != "all":
+        return [u.strip() for u in which.split(",") if u.strip()]
+    hosts = json.loads(gh("auth", "status", "--json", "hosts") or "{}").get("hosts", {})
+    return [acc["login"] for acc in hosts.get("github.com", []) if acc.get("state") == "success"]
+
+
+def repos_as(token=None):
+    """Repositories one login can push to: its own and those of its orgs. Empty when gh is missing or logged out."""
+    me = (gh("api", "user", "--jq", ".login", token=token) or "").strip()
+    owners = ([me] if me else []) + (gh("api", "user/orgs", "--jq", ".[].login", token=token) or "").split()
     out = []
     for owner in owners:
-        listed = gh("repo", "list", owner, "--limit", "1000", "--no-archived", "--json", "nameWithOwner,viewerPermission")
+        listed = gh("repo", "list", owner, "--limit", "1000", "--no-archived", "--json", "nameWithOwner,viewerPermission", token=token)
         out += sorted(r["nameWithOwner"] for r in json.loads(listed or "[]") if r["viewerPermission"] in ("ADMIN", "MAINTAIN", "WRITE"))
+    return out
+
+
+def repos(logins=None):
+    """Push targets of the active gh login, or of each login given, merged."""
+    if not logins:
+        return repos_as()
+    out = []
+    for login in logins:
+        token = (gh("auth", "token", "--user", login) or "").strip()
+        if not token:
+            print(f"skip gh user {login}: not logged in (gh auth login)", file=sys.stderr)
+            continue
+        out += [r for r in repos_as(token) if r not in out]
     return out
 
 
@@ -199,6 +222,7 @@ def main():
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--repos", help="comma-separated owner/name list for the PR command (skips the gh lookup)")
     g.add_argument("--no-repos", action="store_true", help="skip the gh lookup; the page has no PR command")
+    g.add_argument("--gh-user", help="comma-separated gh logins to list repos for, or 'all' for every logged-in account")
     a = ap.parse_args()
 
     items, markets = scan(a.claude_dir)
@@ -206,7 +230,7 @@ def main():
     by_id = {i["id"]: i for i in items}
     local = None if a.no_local else a.local
     cfg = load_config(a.config, by_id, local)
-    pushable = [] if a.no_repos else [r.strip() for r in a.repos.split(",") if r.strip()] if a.repos else repos()
+    pushable = [] if a.no_repos else [r.strip() for r in a.repos.split(",") if r.strip()] if a.repos else repos(gh_logins(a.gh_user) if a.gh_user else None)
 
     js = lambda v: json.dumps(v, ensure_ascii=False).replace("</", "<\\/")
     page = (HERE / "composer.template.html").read_text()

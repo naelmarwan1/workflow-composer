@@ -23,6 +23,7 @@ It reads `~/.claude/plugins/installed_plugins.json` (every installed plugin's `s
 | `--local FILE` or `--no-local` | `composer.local.json`, when it exists |
 | `--out FILE` | `index.html` |
 | `--repos a/b,c/d` or `--no-repos` | ask `gh` for your own and your orgs' repos |
+| `--gh-user login,login` or `--gh-user all` | the active `gh` login only; name others you are logged in to (`gh auth login`), or `all` |
 
 Python 3.9+, no dependencies. The page is one self-contained file with no external requests; state is kept in `localStorage`.
 
