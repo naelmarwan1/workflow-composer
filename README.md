@@ -15,21 +15,24 @@ It exports the workflow as a **run prompt** to paste into a Claude Code session,
 ## Build
 
 ```bash
-python3 build_inventory.py        # writes index.html; open it in a browser
+npx claude-workflow-composer      # builds ~/.claude/workflow-composer.html and opens it
 ```
 
-It reads `~/.claude/plugins/installed_plugins.json` (every installed plugin's `skills/`, `commands/` and `agents/`), your own `~/.claude/skills` and `~/.claude/agents`, and `composer.config.json`. Plugins set to `false` under `enabledPlugins` in `~/.claude/settings.json` are skipped. With `gh` logged in it also lists the repos you can push to, for the PR command.
+From a clone, `node cli.mjs` does the same. Node 18.3+, no dependencies.
+
+It reads `~/.claude/plugins/installed_plugins.json` (every installed plugin's `skills/`, `commands/` and `agents/`), your own `~/.claude/skills` and `~/.claude/agents`, and the bundled `composer.config.json`. Plugins set to `false` under `enabledPlugins` in `~/.claude/settings.json` are skipped. With `gh` logged in it also lists the repos you can push to, for the PR command.
 
 | Flag | Default |
 |---|---|
 | `--claude-dir DIR` | `~/.claude` |
-| `--config FILE` | `composer.config.json` |
-| `--local FILE` or `--no-local` | `composer.local.json`, when it exists |
-| `--out FILE` | `index.html` |
+| `--config FILE` | the bundled `composer.config.json` |
+| `--local FILE` or `--no-local` | `~/.claude/composer.local.json`, when it exists |
+| `--out FILE` | `~/.claude/workflow-composer.html` |
 | `--repos a/b,c/d` or `--no-repos` | ask `gh` for your own and your orgs' repos |
 | `--gh-user login,login` or `--gh-user all` | the active `gh` login only; name others you are logged in to (`gh auth login`), or `all` |
+| `--open` or `--no-open` | open the page when run in a terminal |
 
-Python 3.9+, no dependencies. The page is one self-contained file with no external requests; state is kept in `localStorage`.
+The page is one self-contained file with no external requests; state is kept in `localStorage`.
 
 ## Config: `composer.config.json`
 
@@ -48,7 +51,7 @@ Only skills with a **contract** get their inputs and outputs checked; others sho
 
 ## Your own contracts: `composer.local.json`
 
-Put your own contracts, types, systems and templates in `composer.local.json` next to the default config. It is git-ignored, so you keep it when you pull, and it is layered on top of `composer.config.json` at build time:
+Put your own contracts, types, systems and templates in `~/.claude/composer.local.json` (or pass `--local FILE`). It survives package updates, and it is layered on top of `composer.config.json` at build time:
 
 - An entry replaces the default entry with the same key; `null` removes it.
 - A skill you put in `contracts` leaves `writes_only`, and the other way round.
@@ -70,10 +73,10 @@ The merged result is validated as one config; an error names both files. Use `--
 ## Tests
 
 ```bash
-python3 tests/run_ui_tests.py
+npm test
 ```
 
-Builds the page from `tests/fixture/` (a fake `~/.claude` and its own config), then runs `tests/ui-tests.js` in headless Chrome at 1280, 768 and 360px and in the dark theme. It also builds the default config against the fixture, so a config error fails the run, and checks the overlay merge with `tests/fixture/local.json`. Your own `composer.local.json` is never read by the tests. Set `CHROME` to use another Chrome binary.
+Builds the page from `tests/fixture/` (a fake `~/.claude` and its own config), then runs `tests/ui-tests.js` in headless Chrome at 1280, 768 and 360px and in the dark theme. It also builds the default config against the fixture, so a config error fails the run, and checks the overlay merge with `tests/fixture/local.json` and the `--gh-user` lookup against a fake `gh`. Your own `~/.claude` is never read by the tests. Set `CHROME` to use another Chrome binary.
 
 ## Design
 

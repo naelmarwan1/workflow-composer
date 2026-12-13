@@ -1,5 +1,5 @@
 {
-  "_about": "Vocabulary, contracts and templates for the composer. Edit freely: build_inventory.py validates it and drops contracts for skills you have not installed. Contracts below were read from each SKILL.md on 2026-12-09.",
+  "_about": "Vocabulary, contracts and templates for the composer. Edit freely: cli.mjs validates it and drops contracts for skills you have not installed. Contracts below were read from each SKILL.md on 2026-12-09.",
   "types": {
     "_about": "Values that flow between steps. label: shown in the page. match: JS regex that finds the value in a step's arguments. start: can be handed in when the workflow starts. qualifier: qualifies another input (never names a starter group).",
     "issue_key": {"label": "issue key", "match": "\\b[A-Z][A-Z0-9]+-\\d+\\b", "start": true},

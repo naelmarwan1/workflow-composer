@@ -1,4 +1,4 @@
 index.html
-__pycache__/
+*.tgz
 .impeccable/
 composer.local.json
