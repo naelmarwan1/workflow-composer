@@ -22,11 +22,11 @@
   },
   "contracts": {
     "core:check-ticket": {"in": [["issue_key"]], "out": ["verdict"], "writes": ["jira:--comment"]},
-    "core:write-plan": {"in": [["issue_key"], ["doc"], ["text"]], "out": ["plan"]},
+    "core:write-plan": {"in": [["issue_key"], ["doc"], ["text"]], "out": ["plan"], "sig": "155f56f4"},
     "core:score-plan": {"in": [["plan"]], "out": ["verdict"]},
     "core:fix-bug": {"in": [["issue_key", "env"]], "out": ["code_change", "pr_number"], "writes": ["github"], "needs": ["vpn"]},
     "core:review-pr": {"in": [["pr_number"]], "out": ["verdict"], "writes": ["github"]},
-    "core:walkthrough": {"in": [["text"]], "out": ["plan"]},
+    "core:walkthrough": {"in": [["text"]], "out": ["plan"], "sig": "00000000"},
     "core:digest": {"in": [], "out": ["report"], "writes": ["slack"]},
     "core:sprint": {"in": [["plan"], ["text"]], "out": ["issue_key"], "writes": ["jira"]},
     "core:ship-story": {"in": [["issue_key", "env"]], "out": ["plan", "code_change", "pr_number"], "writes": ["github"], "own_gate": "--unattended", "needs": ["vpn"]},

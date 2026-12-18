@@ -303,6 +303,7 @@ function check(){
   st.forEach((s,ix)=>{const i=byId.get(s.id),c=i?.c||(i?.w&&{in:[],out:[],...i.w}),r=R[ix],a=s.args||'',add=(l,m)=>r.why.push([l,m]);
     if(!i?.c)add('none',!i?'Not in the inventory.':i.w?'No contract for this skill yet, so its inputs and outputs are not checked; only its writes are.':'No contract for this skill yet, so its inputs and outputs are not checked.');
     if(!c)return;
+    if(i.old)add('amber',`${i.name} has changed since its contract was written, so this check may be out of date. Check its inputs and outputs, then set the contract's sig to ${i.sig}.`);
     const got=detect(a),dry=hasFlag(a,'--dry-run')||hasFlag(a,'--no-post');
     if(c.in.length){
       const opts=c.in.map(g=>{let ok=true,maybe=false,src=[];for(const t of g){if(got.has(t))src.push([t,'args']);else if(avail.has(t)){const v=avail.get(t);src.push([t,v.from]);maybe||=v.maybe}else ok=false}return{g,ok,maybe,src}}).filter(o=>o.ok);

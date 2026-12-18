@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Scan the installed Claude Code plugins and user skills; inline them and the config into the composer page.
 import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -67,13 +68,14 @@ export function scanDir(root, plugin, market) {
   const items = [], seen = new Set();
   for (const [kind, where] of [["skill", "skills"], ["skill", "commands"], ["agent", "agents"]]) {
     for (const f of files(root, where)) {
-      const fm = frontmatter(fs.readFileSync(f, "utf8"));
+      const text = fs.readFileSync(f, "utf8"), fm = frontmatter(text);
       const name = fm.name || (path.basename(f) === "SKILL.md" ? path.basename(path.dirname(f)) : path.basename(f, ".md"));
       const id = `${plugin}:${name}`;
       if (seen.has(id)) continue; // a command that shadows a skill of the same name
       seen.add(id);
       items.push({ id, name, plugin, market, kind, desc: clip(fm.description || "", 600),
-        hint: clip(fm["argument-hint"] || "", 200), tools: kind === "agent" ? fm.tools || "" : "" });
+        hint: clip(fm["argument-hint"] || "", 200), tools: kind === "agent" ? fm.tools || "" : "",
+        sig: createHash("sha256").update(text).digest("hex").slice(0, 8) }); // a contract's sig names the version it was written for
     }
   }
   return items;
@@ -190,21 +192,30 @@ export function loadConfig(file, byId, local) {
     for (const w of c.writes || []) check(w.split(":")[0] in systems, `${where}: ${k} writes to unknown system '${w}'`);
     for (const n of c.needs || []) check(n in needs || n in systems, `${where}: ${k} needs unknown resource '${n}'`);
   };
-  const dropped = [];
+  const dropped = [], stale = [];
+  const attach = (k, c, field) => {
+    if (!byId[k]) return dropped.push(k);
+    byId[k][field] = c;
+    if (c.sig !== undefined) {
+      check(/^[0-9a-f]{8}$/.test(c.sig), `${where}: ${k}: sig must be 8 hex characters (the start of the skill file's sha256)`);
+      if (c.sig !== byId[k].sig) { byId[k].old = true; stale.push(`${k} (now ${byId[k].sig})`); }
+    }
+  };
   for (const [k, c] of Object.entries(cfg.contracts || {})) {
     check(Array.isArray(c.in) && Array.isArray(c.out), `${where}: ${k}: in/out must be lists`);
     for (const g of c.in) knownTypes(k, g);
     knownTypes(k, c.out);
     checkWrites(k, c);
-    if (byId[k]) byId[k].c = c; else dropped.push(k);
+    attach(k, c, "c");
   }
   for (const [k, w] of Object.entries(cfg.writes_only || {})) {
     check(Array.isArray(w.writes) && w.writes.length, `${where}: ${k}: writes must be a non-empty list`);
     check(!(k in (cfg.contracts || {})), `${where}: ${k} is in both contracts and writes_only`);
     checkWrites(k, w);
-    if (byId[k]) byId[k].w = w; else dropped.push(k);
+    attach(k, w, "w");
   }
   if (dropped.length) console.error(`${dropped.length} contracts name skills that are not installed (ignored): ${dropped.sort().join(", ")}`);
+  if (stale.length) console.error(`${stale.length} contracts were written for an older version of their skill; check them, then update their sig: ${stale.sort().join(", ")}`);
   for (const t of cfg.templates || []) check(t.k && t.title && t.wf?.steps?.length, `${where}: template needs k, title and wf.steps`);
   return { types, systems, needs, templates: cfg.templates || [] };
 }

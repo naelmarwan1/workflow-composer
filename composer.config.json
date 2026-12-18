@@ -37,7 +37,7 @@
                 "setup": ["npm i -g @playwright/mcp@latest", "npx playwright install --with-deps chromium", "claude mcp add playwright -- npx -y @playwright/mcp@latest"]}
   },
   "contracts": {
-    "_about": "Keyed plugin:name (user:name for ~/.claude/skills). in = alternative input groups (one group must be fully available). out: 'type', 'type?' (may produce nothing), 'type:--flag' (only with that flag). writes: outward systems, 'system:--flag' = only with that flag; --dry-run / --no-post suppress writes. own_gate: the skill asks for approval itself; the listed flags (a|b) skip that prompt. needs: keys of needs or systems.",
+    "_about": "Keyed plugin:name (user:name for ~/.claude/skills). in = alternative input groups (one group must be fully available). out: 'type', 'type?' (may produce nothing), 'type:--flag' (only with that flag). writes: outward systems, 'system:--flag' = only with that flag; --dry-run / --no-post suppress writes. own_gate: the skill asks for approval itself; the listed flags (a|b) skip that prompt. needs: keys of needs or systems. sig (optional): the first 8 hex characters of the skill file's sha256 when the contract was written; the build and the page warn when the skill has changed since.",
     "agent-skills:spec-driven-development": {"in": [["text"], ["doc"]], "out": ["doc"]},
     "agent-skills:planning-and-task-breakdown": {"in": [["doc"], ["text"]], "out": ["plan"]},
     "agent-skills:incremental-implementation": {"in": [["plan"], ["text"]], "out": ["code_change"]},

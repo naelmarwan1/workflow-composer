@@ -174,6 +174,11 @@ window.addEventListener('load', () => {
     click(document.querySelector('[data-add="core:walkthrough"]'));
     ok('check: free-text starter focuses arguments', document.activeElement === steps()[0].querySelector('[data-a="0"]'));
     ok('check: free-text starter says type the arguments', steps()[0].querySelector('.why').textContent.includes("Type this step's arguments"));
+    setv(steps()[0].querySelector('[data-a="0"]'), 'the home page');
+    ok('check: skill changed since its contract is amber', steps()[0].classList.contains('amber') && steps()[0].querySelector('.why').textContent.includes("has changed since its contract was written"), steps()[0].className);
+    click($('clear'));
+    click(document.querySelector('[data-add="core:write-plan"]'));
+    ok('check: contract with a matching sig has no change warning', !steps()[0].querySelector('.why').textContent.includes('has changed since'));
     click($('clear'));
     click(document.querySelector('[data-add="user:notes"]'));
     ok('check: no contract is grey', steps()[0].classList.contains('none'));

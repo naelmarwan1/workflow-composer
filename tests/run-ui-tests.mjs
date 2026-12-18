@@ -87,7 +87,8 @@ try {
   log = build(path.join(ROOT, "composer.config.json"), path.join(dir, "default.html"));
   assert.ok(log.includes("0 contracts") && log.includes("skip gone@demo-market") && log.includes("skip off@demo-market: disabled"), log);
   log = build(path.join(FIX, "config.json"), path.join(dir, "index.html"));
-  assert.ok(log.includes("18 items") && log.includes("1 contracts name skills that are not installed"), log);
+  assert.ok(log.includes("18 items") && log.includes("1 contracts name skills that are not installed")
+    && log.includes("1 contracts were written for an older version of their skill; check them, then update their sig: core:walkthrough (now "), log);
   page = fs.readFileSync(path.join(dir, "index.html"), "utf8");
 } finally {
   fs.rmSync(dir, { recursive: true, force: true });

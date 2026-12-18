@@ -43,11 +43,25 @@ Only skills with a **contract** get their inputs and outputs checked; others sho
 | `types` | values that flow between steps: `label`, `match` (JS regex that finds it in a step's arguments), `start` (can be handed in at the start), `qualifier` |
 | `systems` | outward systems a skill writes to: `label`, `notify` (a message-only write is a warning, not a blocker), `secrets` and `setup` lines for the Actions export |
 | `needs` | what the machine running a step needs: `label`, `network` (a GitHub-hosted runner can't reach it), `secrets`, `setup` |
-| `contracts` | `in` (alternative input groups), `out` (`type`, `type?` may produce none, `type:--flag` only with a flag), `writes` (`system` or `system:--flag`), `own_gate` (the skill asks for approval itself; listed flags skip it), `needs` |
+| `contracts` | `in` (alternative input groups), `out` (`type`, `type?` may produce none, `type:--flag` only with a flag), `writes` (`system` or `system:--flag`), `own_gate` (the skill asks for approval itself; listed flags skip it), `needs`, `sig` (see below) |
 | `writes_only` | skills checked only for what they write |
 | `templates` | starter workflows: `k`, `title`, `blurb`, `wf` (name, goal, trigger, inputs, steps with optional gates) |
 
 `--dry-run` and `--no-post` in a step's arguments suppress its writes. The shipped config covers a few public plugins (addyosmani/agent-skills, the official atlassian plugin, phuryn/pm-skills, openai/codex-plugin-cc).
+
+### When a skill changes
+
+A contract is a snapshot of what its skill took in and produced when you wrote it. To find out when a skill has changed since, give the contract a `sig`: the first 8 characters of the skill file's sha256.
+
+```bash
+shasum -a 256 ~/.claude/plugins/cache/<market>/<plugin>/<version>/skills/<name>/SKILL.md | cut -c1-8
+```
+
+```json
+"my-plugin:ship-ticket": {"in": [["ticket"]], "out": ["pr_number"], "sig": "3f9a1c07"}
+```
+
+If the skill file no longer matches, the build lists the contract with its new sig, and every step that uses the skill turns amber with the same note, so a workflow that was green stops looking green. Check the contract against the new `SKILL.md`, fix `in` and `out` if they changed, then update `sig`. Any edit to the file counts as a change, even a typo fix. Contracts without `sig` are not checked. Rebuild after `/plugin update` to pick up changes.
 
 ## Your own contracts: `composer.local.json`
 
