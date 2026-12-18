@@ -1,16 +1,37 @@
 {
   "name": "claude-workflow-composer",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Chain your installed Claude Code skills and agents into a checked, gated workflow; export it as a run prompt or a GitHub Actions workflow.",
-  "keywords": ["claude-code", "claude", "skills", "agents", "workflow", "github-actions"],
+  "keywords": [
+    "claude-code",
+    "claude",
+    "skills",
+    "agents",
+    "workflow",
+    "github-actions"
+  ],
   "homepage": "https://naelmarwan1.github.io/workflow-composer/",
-  "repository": { "type": "git", "url": "git+https://github.com/naelmarwan1/workflow-composer.git" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/naelmarwan1/workflow-composer.git"
+  },
   "bugs": "https://github.com/naelmarwan1/workflow-composer/issues",
   "license": "MIT",
   "author": "Nael Marwan",
   "type": "module",
-  "bin": { "claude-workflow-composer": "cli.mjs" },
-  "files": ["cli.mjs", "composer.template.html", "composer.config.json", "fonts/"],
-  "engines": { "node": ">=18.3" },
-  "scripts": { "test": "node tests/run-ui-tests.mjs" }
+  "bin": {
+    "claude-workflow-composer": "cli.mjs"
+  },
+  "files": [
+    "cli.mjs",
+    "composer.template.html",
+    "composer.config.json",
+    "fonts/"
+  ],
+  "engines": {
+    "node": ">=18.3"
+  },
+  "scripts": {
+    "test": "node tests/run-ui-tests.mjs"
+  }
 }
