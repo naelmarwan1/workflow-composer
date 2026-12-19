@@ -47,6 +47,21 @@ export function frontmatter(text) {
   return out;
 }
 
+export function fmContract(text) {
+  // The skill's own contract: "contract:" in its frontmatter, as a YAML flow mapping ({in: [[text]], out: [plan]})
+  // or as indented "key: [list]" lines. Plain words are quoted, then the result is read as JSON. null when absent.
+  const fm = /^---\s*\n([\s\S]*?)\n---/.exec(text)?.[1];
+  const m = fm && /^contract:[ \t]*(.*(?:\r?\n[ \t]+.*)*)/m.exec(fm);
+  if (!m) return null;
+  let src = m[1].trim();
+  if (!src.startsWith("{")) // block style: a new "key:" line starts the next entry, other lines continue the last one
+    src = `{${src.split(/\r?\n/).map(l => l.trim()).filter(Boolean).reduce((a, l) => !a ? l : a + (/^\w+:/.test(l) ? ", " : " ") + l, "")}}`;
+  const c = JSON.parse(src.replace(/"(?:[^"\\]|\\.)*"|[^\s{}[\],"]+/g,
+    t => t[0] === '"' ? t : t.endsWith(":") ? `"${t.slice(0, -1)}":` : `"${t}"`));
+  check(c && typeof c === "object" && !Array.isArray(c), "contract must be a mapping");
+  return c;
+}
+
 function files(root, kind) {
   // skills/*/SKILL.md, commands/*.md or agents/*.md under root, sorted by path
   const list = (dir, keep) => { try { return fs.readdirSync(path.join(root, dir)).filter(keep).map(n => path.join(dir, n)); } catch { return []; } };
@@ -73,9 +88,13 @@ export function scanDir(root, plugin, market) {
       const id = `${plugin}:${name}`;
       if (seen.has(id)) continue; // a command that shadows a skill of the same name
       seen.add(id);
+      let own = null;
+      try { own = fmContract(text); } catch (e) { console.error(`skip the contract in ${f}: ${e.message}`); }
       items.push({ id, name, plugin, market, kind, desc: clip(fm.description || "", 600),
         hint: clip(fm["argument-hint"] || "", 200), tools: kind === "agent" ? fm.tools || "" : "",
         sig: createHash("sha256").update(text).digest("hex").slice(0, 8) }); // a contract's sig names the version it was written for
+      // not enumerable: kept out of the page's inventory JSON
+      if (own) Object.defineProperty(items.at(-1), "own", { value: { c: own, file: f } });
     }
   }
   return items;
@@ -176,22 +195,47 @@ export function merge(base, local) {
 export function loadConfig(file, byId, local) {
   // Validate the config (plus the local overlay, if any) and attach contracts to inventory items.
   // Contracts for skills not installed are dropped.
-  let cfg = readConfig(file), where = file;
-  if (local && fs.existsSync(local)) { cfg = merge(cfg, readConfig(local)); where = `${file} + ${local}`; }
-  const types = cfg.types || {}, systems = cfg.systems || {}, needs = cfg.needs || {};
+  // Layers, last wins: the --config file, then contracts the skills declare themselves, then the local overlay.
+  const base = readConfig(file), loc = local && fs.existsSync(local) ? readConfig(local) : null;
+  const where = loc ? `${file} + ${local}` : file;
+  const top = loc ? merge(base, loc) : base;
+  const types = top.types || {}, systems = top.systems || {}, needs = top.needs || {};
   for (const t of ["text", "verdict", "report"]) check(t in types, `${where}: types must define '${t}'`);
   for (const [k, t] of Object.entries(types)) {
     check(t.label, `${where}: type ${k} needs a label`);
     check(t.match || !t.start, `${where}: start type ${k} needs a match pattern`);
     if (t.match) new RegExp(t.match); // the page runs these as JS regexes
   }
-  const knownTypes = (k, group) => {
-    for (const t of group) check(t.split(":")[0].replace(/\?+$/, "") in types, `${where}: ${k} uses unknown type '${t}'`);
+  const knownTypes = (w, k, group) => {
+    for (const t of group) check(t.split(":")[0].replace(/\?+$/, "") in types, `${w}: ${k} uses unknown type '${t}'`);
   };
-  const checkWrites = (k, c) => {
-    for (const w of c.writes || []) check(w.split(":")[0] in systems, `${where}: ${k} writes to unknown system '${w}'`);
-    for (const n of c.needs || []) check(n in needs || n in systems, `${where}: ${k} needs unknown resource '${n}'`);
+  const checkWrites = (w, k, c) => {
+    for (const s of c.writes || []) check(s.split(":")[0] in systems, `${w}: ${k} writes to unknown system '${s}'`);
+    for (const n of c.needs || []) check(n in needs || n in systems, `${w}: ${k} needs unknown resource '${n}'`);
   };
+  const validContract = (w, k, c) => {
+    check(Array.isArray(c.in) && Array.isArray(c.out), `${w}: ${k}: in/out must be lists`);
+    for (const g of c.in) { check(Array.isArray(g), `${w}: ${k}: each in group must be a list`); knownTypes(w, k, g); }
+    knownTypes(w, k, c.out);
+    checkWrites(w, k, c);
+  };
+  const validWrites = (w, k, x) => {
+    check(Array.isArray(x.writes) && x.writes.length, `${w}: ${k}: writes must be a non-empty list`);
+    checkWrites(w, k, x);
+  };
+  // A skill's own contract with in or out is a contract; with only writes, it is writes_only. A bad one is skipped.
+  const own = { contracts: {}, writes_only: {} };
+  for (const [k, i] of Object.entries(byId)) {
+    if (!i.own) continue;
+    const { c: { sig, ...c }, file: f } = i.own, full = "in" in c || "out" in c ? { in: [], out: [], ...c } : null; // sig: only config contracts need one
+    try {
+      if (full) validContract(f, k, full); else validWrites(f, k, c);
+      own[full ? "contracts" : "writes_only"][k] = full || c;
+    } catch (e) { console.error(`skip a skill's own contract: ${e.message}`); }
+  }
+  const fromSkills = Object.keys(own.contracts).length + Object.keys(own.writes_only).length;
+  let cfg = merge(base, own);
+  if (loc) cfg = merge(cfg, loc);
   const dropped = [], stale = [];
   const attach = (k, c, field) => {
     if (!byId[k]) return dropped.push(k);
@@ -202,19 +246,16 @@ export function loadConfig(file, byId, local) {
     }
   };
   for (const [k, c] of Object.entries(cfg.contracts || {})) {
-    check(Array.isArray(c.in) && Array.isArray(c.out), `${where}: ${k}: in/out must be lists`);
-    for (const g of c.in) knownTypes(k, g);
-    knownTypes(k, c.out);
-    checkWrites(k, c);
+    validContract(where, k, c);
     attach(k, c, "c");
   }
   for (const [k, w] of Object.entries(cfg.writes_only || {})) {
-    check(Array.isArray(w.writes) && w.writes.length, `${where}: ${k}: writes must be a non-empty list`);
+    validWrites(where, k, w);
     check(!(k in (cfg.contracts || {})), `${where}: ${k} is in both contracts and writes_only`);
-    checkWrites(k, w);
     attach(k, w, "w");
   }
   if (dropped.length) console.error(`${dropped.length} contracts name skills that are not installed (ignored): ${dropped.sort().join(", ")}`);
+  if (fromSkills) console.error(`${fromSkills} contracts come from the skills' own frontmatter`);
   if (stale.length) console.error(`${stale.length} contracts were written for an older version of their skill; check them, then update their sig: ${stale.sort().join(", ")}`);
   for (const t of cfg.templates || []) check(t.k && t.title && t.wf?.steps?.length, `${where}: template needs k, title and wf.steps`);
   return { types, systems, needs, templates: cfg.templates || [] };

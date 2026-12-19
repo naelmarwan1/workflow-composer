@@ -36,7 +36,7 @@ The page is one self-contained file with no external requests; state is kept in 
 
 ## Config: `composer.config.json`
 
-Only skills with a **contract** get their inputs and outputs checked; others show grey. Contracts are hand-written from each `SKILL.md`, keyed `plugin:name` (`user:name` for `~/.claude/skills`). Contracts for skills you have not installed are dropped at build time, and a template shows only when everything it uses is installed.
+Only skills with a **contract** get their inputs and outputs checked; others show grey. A skill can declare its own contract in its frontmatter (see below); otherwise contracts are hand-written from each `SKILL.md` in the config, keyed `plugin:name` (`user:name` for `~/.claude/skills`). Contracts for skills you have not installed are dropped at build time, and a template shows only when everything it uses is installed.
 
 | Key | What it holds |
 |---|---|
@@ -48,6 +48,25 @@ Only skills with a **contract** get their inputs and outputs checked; others sho
 | `templates` | starter workflows: `k`, `title`, `blurb`, `wf` (name, goal, trigger, inputs, steps with optional gates) |
 
 `--dry-run` and `--no-post` in a step's arguments suppress its writes. The shipped config covers a few public plugins (addyosmani/agent-skills, the official atlassian plugin, phuryn/pm-skills, openai/codex-plugin-cc).
+
+### Contracts in the skill itself
+
+If you write a skill, put its contract in the `SKILL.md` frontmatter (or a command's or agent's), so it changes in the same edit as the skill:
+
+```yaml
+---
+name: ship-ticket
+description: Ship a ticket as a pull request.
+contract:
+  in: [[issue_key, env], [text]]
+  out: [pr_number, plan?]
+  writes: [github]
+---
+```
+
+The keys are the ones in the `contracts` row above, with lists written in brackets. `{in: [[text]], out: [plan]}` on one line works too. A contract with only `writes` counts as `writes_only`. Claude Code ignores the key.
+
+Precedence, last wins: `--config`, then the skill's own contract, then `composer.local.json`, where `null` removes it. A skill's contract that uses a type, system or need the config doesn't define is skipped with a warning, and the build goes on. The build log counts how many contracts came from the skills.
 
 ### When a skill changes
 
@@ -61,7 +80,7 @@ shasum -a 256 ~/.claude/plugins/cache/<market>/<plugin>/<version>/skills/<name>/
 "my-plugin:ship-ticket": {"in": [["ticket"]], "out": ["pr_number"], "sig": "3f9a1c07"}
 ```
 
-If the skill file no longer matches, the build lists the contract with its new sig, and every step that uses the skill turns amber with the same note, so a workflow that was green stops looking green. Check the contract against the new `SKILL.md`, fix `in` and `out` if they changed, then update `sig`. Any edit to the file counts as a change, even a typo fix. Contracts without `sig` are not checked. Rebuild after `/plugin update` to pick up changes.
+If the skill file no longer matches, the build lists the contract with its new sig, and every step that uses the skill turns amber with the same note, so a workflow that was green stops looking green. Check the contract against the new `SKILL.md`, fix `in` and `out` if they changed, then update `sig`. Any edit to the file counts as a change, even a typo fix. Contracts without `sig` are not checked. A skill's own frontmatter contract needs no `sig`: it changes with the skill. Rebuild after `/plugin update` to pick up changes.
 
 ## Your own contracts: `composer.local.json`
 

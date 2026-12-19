@@ -8,7 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { ghLogins, merge, readConfig, repos } from "../cli.mjs";
+import { fmContract, ghLogins, loadConfig, merge, readConfig, repos, scan } from "../cli.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.dirname(HERE);
@@ -77,15 +77,49 @@ function checkGhUsers() {
   assert.deepEqual(repos(ghLogins("work, nobody", gh), gh), ["work/svc", "acme/web"], "unknown login skipped");
 }
 
+function checkOwnContracts() {
+  const fm = s => fmContract(`---\nname: x\n${s}\n---\nbody`);
+  assert.deepEqual(fm("contract: {in: [[issue_key, env], [text]], out: [plan?, doc:--save], writes: [jira:--comment], own_gate: \"\"}"),
+    { in: [["issue_key", "env"], ["text"]], out: ["plan?", "doc:--save"], writes: ["jira:--comment"], own_gate: "" }, "flow style");
+  assert.deepEqual(fm("contract:\n  in: [[text],\n       [doc]]\n  out: [report]\ndescription: after"),
+    { in: [["text"], ["doc"]], out: ["report"] }, "block style, a list over two lines");
+  assert.equal(fm("description: no contract"), null);
+  assert.throws(() => fm("contract: {in: [[text]]"));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "wfc-own-"));
+  const load = (config, local) => {
+    const { items } = scan(path.join(FIX, "claude")), byId = Object.fromEntries(items.map(i => [i.id, i]));
+    loadConfig(config, byId, local);
+    return byId;
+  };
+  try {
+    let byId = load(path.join(FIX, "config.json"), null);
+    const own = { in: [["text"]], out: ["report"] };
+    assert.deepEqual(byId["extra:quick"].c, own, "a skill's own contract is used");
+    assert.ok(!byId["core:detect-flaky"].c, "an own contract with an unknown type is skipped");
+    assert.ok(!JSON.stringify(byId["extra:quick"]).includes("own"), "own contracts stay out of the page's inventory");
+    const cfg = readConfig(path.join(FIX, "config.json"));
+    cfg.contracts["extra:quick"] = { in: [["doc"]], out: ["plan"] };
+    fs.writeFileSync(path.join(tmp, "config.json"), JSON.stringify(cfg));
+    fs.writeFileSync(path.join(tmp, "local.json"), JSON.stringify({ contracts: { "extra:quick": null } }));
+    assert.deepEqual(load(path.join(tmp, "config.json"), null)["extra:quick"].c, own, "the skill's own contract wins over --config");
+    assert.ok(!load(path.join(FIX, "config.json"), path.join(tmp, "local.json"))["extra:quick"].c, "the local overlay can remove it");
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
 checkMerge();
+checkOwnContracts();
 checkGhUsers();
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "wfc-build-"));
 let page;
 try {
   let log = build(path.join(FIX, "config.json"), path.join(dir, "overlay.html"), path.join(FIX, "local.json"));
-  assert.ok(log.includes("11 contracts, 1 writes-only") && log.includes("local overlay"), log);
+  assert.ok(log.includes("12 contracts, 1 writes-only") && log.includes("local overlay")
+    && log.includes("1 contracts come from the skills' own frontmatter")
+    && log.includes("skip a skill's own contract: ") && log.includes("core:detect-flaky uses unknown type 'flaky_list'"), log);
   log = build(path.join(ROOT, "composer.config.json"), path.join(dir, "default.html"));
-  assert.ok(log.includes("0 contracts") && log.includes("skip gone@demo-market") && log.includes("skip off@demo-market: disabled"), log);
+  assert.ok(log.includes("1 contracts") && log.includes("skip gone@demo-market") && log.includes("skip off@demo-market: disabled"), log);
   log = build(path.join(FIX, "config.json"), path.join(dir, "index.html"));
   assert.ok(log.includes("18 items") && log.includes("1 contracts name skills that are not installed")
     && log.includes("1 contracts were written for an older version of their skill; check them, then update their sig: core:walkthrough (now "), log);

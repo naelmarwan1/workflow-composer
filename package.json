@@ -1,6 +1,6 @@
 {
   "name": "claude-workflow-composer",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Chain your installed Claude Code skills and agents into a checked, gated workflow; export it as a run prompt or a GitHub Actions workflow.",
   "keywords": [
     "claude-code",
